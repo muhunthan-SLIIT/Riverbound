@@ -1,5 +1,5 @@
-/* Page 09 — Camp. Figma 1440 x 900: objective card (424 x 156) top-left, fish stock (472 x 120)
-   top-right, seven hotspot chips (224 x 48, border #648673) over the painting. */
+/* Page 09 — Camp. The seven camp places are clickable areas of the painting itself (17 Nov 2026).
+   The objective and fish panels and the camp name were removed so the painting is clear. */
 .camp .scene__art {
   object-position: center;
 }
@@ -13,63 +13,6 @@
 .camp__banner {
   position: relative;
   z-index: 2;
-}
-
-.camp__panels {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-5);
-  margin-top: var(--space-5);
-}
-
-.camp__objective {
-  width: min(100%, 424px);
-  padding: var(--space-2) var(--space-5) var(--space-5);
-}
-.camp__objective .panel-eyebrow {
-  margin-top: 2px;
-}
-
-.camp__objective-title {
-  margin: var(--space-3) 0 0;
-  font-size: 26px;
-  line-height: 1.35;
-}
-
-.camp__objective-text {
-  margin: var(--space-1) 0 0;
-  color: var(--color-mist);
-  font-size: 20px;
-  line-height: 1.35;
-}
-
-.camp__stock {
-  width: min(100%, 472px);
-  padding: var(--space-4) var(--space-5);
-}
-
-.camp__stock-eyebrow {
-  margin: 0;
-  color: var(--color-water);
-  font: 600 14px/1.35 var(--font-body);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.camp__stock-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-  margin: var(--space-3) 0 0;
-  font: 600 20px/1.35 var(--font-body);
-}
-
-.camp__stock-meta {
-  margin: var(--space-1) 0 0;
-  color: var(--color-mist);
-  font-size: 16px;
-  line-height: 1.35;
 }
 
 .camp__banner {
@@ -88,80 +31,323 @@
   color: var(--color-gold);
 }
 
-/* ---------- Hotspots: placed on the art on large screens ---------- */
-.camp__hotspots {
+/* ---------- Clickable places in the painting (17 Nov 2026) ----------
+   .camp-map covers the whole scene and is a size container; the frame inside copies the painting's
+   "cover" fit (1440 x 900, centred), so each place sits on its object at every screen size. */
+/* The HUD and navigation bar stay above the clickable painting, so their buttons always win. */
+.camp .hud {
+  position: relative;
+  z-index: 3;
+}
+.camp .camp-nav {
+  z-index: 3;
+}
+@media (min-width: 701px) {
+  .camp .camp-nav {
+    position: relative; /* on phones (700px and below) game.css makes it sticky, which also keeps it on top */
+  }
+}
+.camp-map {
   position: absolute;
   inset: 0;
   z-index: 1;
+  container-type: size;
   pointer-events: none;
 }
-
-.hotspot {
+.camp-map__frame {
+  --w: max(100cqw, 100cqh * 1.6);
+  --h: max(100cqh, 100cqw / 1.6);
   position: absolute;
-  display: flex;
-  align-items: center;
-  width: 224px;
-  min-height: var(--chip-height);
-  padding: 0 15px;
-  border: 1px solid var(--color-hotspot-border);
-  border-radius: var(--radius-control);
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font: 600 17px/1.35 var(--font-body);
-  text-align: left;
+  width: var(--w);
+  height: var(--h);
+  left: calc((100cqw - var(--w)) * 0.5);
+  top: calc((100cqh - var(--h)) * 0.5);
+}
+.camp-map__place {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background: transparent;
+  color: inherit;
   text-decoration: none;
   cursor: pointer;
   pointer-events: auto;
   transition:
-    transform var(--motion-fast),
-    border-color var(--motion-fast);
+    border-color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 200ms ease;
 }
-.hotspot:hover {
-  border-color: var(--color-gold);
-  transform: translateY(-2px);
+/* Hover or keyboard focus: the place glows gold and its name appears above it. */
+.camp-map__place:hover,
+.camp-map__place:focus-visible {
+  border-color: rgb(242 189 82 / 85%);
+  background: rgb(242 189 82 / 12%);
+  box-shadow:
+    0 0 0 4px rgb(242 189 82 / 18%),
+    0 0 36px rgb(242 189 82 / 45%),
+    inset 0 0 30px rgb(242 189 82 / 25%);
+  outline: none;
 }
-.hotspot:disabled {
+.camp-map__place:disabled {
   cursor: progress;
-  opacity: 0.8;
 }
 
-.camp__place {
-  margin: auto 0 0 var(--space-2);
-  font: 600 18px/1.35 var(--font-body);
-  letter-spacing: 0.02em;
-  text-shadow: 0 2px 8px rgb(0 0 0 / 60%);
+/* A small pulsing gold marker in the middle of each place, so players can see it is clickable. */
+.camp-map__marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-gold);
+  border-radius: 50%;
+  background: rgb(242 189 82 / 35%);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 10px rgb(242 189 82 / 70%);
+  animation: camp-marker 2.4s ease-in-out infinite;
+}
+.camp-map__place:hover .camp-map__marker,
+.camp-map__place:focus-visible .camp-map__marker {
+  opacity: 0;
+}
+@keyframes camp-marker {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 0 6px rgb(242 189 82 / 55%), 0 0 0 0 rgb(242 189 82 / 45%);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.15);
+    box-shadow: 0 0 14px rgb(242 189 82 / 85%), 0 0 0 12px rgb(242 189 82 / 0%);
+  }
 }
 
-/* ---------- Smaller screens: hotspots become a list of buttons ---------- */
-@media (max-width: 1100px), (max-height: 700px) {
-  .camp__hotspots {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-2);
-    margin-top: var(--space-5);
-    pointer-events: auto;
+/* The name tag: hidden until hover/focus (screen readers always hear it). */
+.camp-map__label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  padding: 6px 14px;
+  border: 1px solid var(--color-gold);
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font: 600 16px/1.3 var(--font-body);
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+  pointer-events: none;
+}
+.camp-map__hint {
+  color: var(--color-gold);
+  font-weight: 500;
+}
+.camp-map__place:hover .camp-map__label,
+.camp-map__place:focus-visible .camp-map__label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* Places near the top of the painting show their name below instead, so it never hides under the HUD. */
+.camp-map__place[data-label='below'] .camp-map__label {
+  bottom: auto;
+  top: calc(100% + 10px);
+  transform: translate(-50%, -6px);
+}
+.camp-map__place[data-label='below']:hover .camp-map__label,
+.camp-map__place[data-label='below']:focus-visible .camp-map__label {
+  transform: translate(-50%, 0);
+}
+
+/* Touch screens have no hover: show the short name next to each marker instead. */
+@media (hover: none) {
+  .camp-map__label {
+    bottom: auto;
+    top: calc(50% + 12px);
+    padding: 3px 10px;
+    font-size: 13px;
+    opacity: 0.92;
+    transform: translate(-50%, 0);
   }
-  .hotspot {
-    position: static;
-    width: auto;
-  }
-  .camp__place {
-    margin-top: var(--space-4);
+  .camp-map__hint {
+    display: none;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .camp-map__marker {
+    animation: none;
+  }
+}
+:root[data-reduced-motion] .camp-map__marker {
+  animation: none !important;
+}
+
+/* ---------- Drag to look around (17 Nov 2026) ----------
+   The painting (in the animated scene) and the clickable places share the same pan and zoom,
+   set by CampPage as --pan-x, --pan-y and --zoom, so they always move together. */
+.camp .rscene .rscene__camera,
+.camp .camp-map__frame {
+  transform: translate3d(var(--pan-x, 0px), var(--pan-y, 0px), 0) scale(var(--zoom, 1));
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.camp--easing .rscene .rscene__camera,
+.camp--easing .camp-map__frame {
+  transition: transform 320ms ease;
+}
+.camp-pan {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  cursor: grab;
+  touch-action: none; /* a finger drag on the painting pans the camp instead of scrolling */
+}
+.camp-map__place {
+  touch-action: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.camp--dragging,
+.camp--dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+/* While dragging, the places do not glow (it is a drag, not a hover). */
+.camp--dragging .camp-map__place {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.camp--dragging .camp-map__label {
+  opacity: 0 !important;
+}
+
+/* A small hint until the player drags for the first time. */
+.camp__drag-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 112px;
+  z-index: 2;
+  margin: 0;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgb(16 37 49 / 85%);
+  color: var(--color-paper);
+  font: 600 15px/1.3 var(--font-body);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: camp-hint 2.6s ease-in-out 1s infinite;
+  transition: opacity 400ms ease;
+}
+.camp__drag-hint--hidden {
+  opacity: 0;
+}
+@keyframes camp-hint {
+  0%,
+  100% {
+    transform: translateX(-50%);
+  }
+  50% {
+    transform: translateX(calc(-50% + 8px));
+  }
+}
 @media (max-width: 700px) {
-  .camp__panels {
-    flex-direction: column;
-    gap: var(--space-3);
+  .camp__drag-hint {
+    bottom: 96px;
+    font-size: 14px;
   }
-  .camp__objective,
-  .camp__stock {
-    width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .camp__drag-hint {
+    animation: none;
   }
-  .camp__stock-counts {
-    gap: var(--space-2) var(--space-4);
-    font-size: 18px;
+  .camp--easing .rscene .rscene__camera,
+  .camp--easing .camp-map__frame {
+    transition: none;
   }
+}
+:root[data-reduced-motion] .camp__drag-hint {
+  animation: none !important;
+}
+
+/* ---------- Explorer walks to the clicked place (17 Nov 2026) ----------
+   The explorer lives in the painting frame, so it pans and zooms with the camp. Its feet are the
+   anchor point (translate -50%, -100%); CampWalker moves it with the Web Animations API. */
+.camp-walker {
+  position: absolute;
+  z-index: 2;
+  height: 9%;
+  aspect-ratio: 238 / 360; /* one frame of the sprite */
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.camp-walker__face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+/* Soft shadow on the ground under the boots. */
+.camp-walker__face::before {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -3%;
+  height: 7%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 45%), transparent);
+}
+/* Two frames side by side; background-size 200% shows one at a time. */
+.camp-walker__sprite {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  background-position: 0% 100%;
+  filter: drop-shadow(0 0 5px rgb(242 189 82 / 25%));
+}
+.camp-walker--walking .camp-walker__sprite {
+  animation:
+    camp-walk-frames 0.7s steps(1, end) infinite,
+    camp-walk-bob 0.35s ease-in-out infinite alternate;
+}
+@keyframes camp-walk-frames {
+  0% {
+    background-position: 0% 100%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+}
+@keyframes camp-walk-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2.5%);
+  }
+}
+
+/* The place being walked to keeps its glow and name until the page opens. */
+.camp-map__place--target {
+  border-color: rgb(242 189 82 / 85%);
+  background: rgb(242 189 82 / 12%);
+  box-shadow:
+    0 0 0 4px rgb(242 189 82 / 18%),
+    0 0 36px rgb(242 189 82 / 45%);
+}
+.camp-map__place--target .camp-map__label,
+.camp-map__place--target[data-label='below'] .camp-map__label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.camp-map__place--target .camp-map__marker {
+  opacity: 0;
 }

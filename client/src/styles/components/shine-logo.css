@@ -1,0 +1,43 @@
+/* Logo with a sweeping light (ShineLogo). The width is set by the page's own class. */
+.shine-logo {
+  position: relative;
+  display: block;
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 40%));
+}
+.shine-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.shine-logo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 251 240 / 75%) 48%, transparent 66%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+  mix-blend-mode: overlay;
+  animation: shine-sweep 5.5s ease-in-out 1.2s infinite;
+  pointer-events: none;
+}
+@keyframes shine-sweep {
+  0% {
+    background-position: 160% 0;
+  }
+  45%,
+  100% {
+    background-position: -60% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shine-logo::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+:root[data-reduced-motion] .shine-logo::after {
+  animation: none !important;
+  opacity: 0;
+}

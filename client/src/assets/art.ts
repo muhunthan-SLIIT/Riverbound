@@ -1,7 +1,9 @@
 // Every piece of game artwork in one place. Pages import from here, never from file paths.
 // Source: Figma "Riptide Escape" › section "07 · Provisional art direction / source assets" (node 18:494).
 // The artwork is PROVISIONAL in Figma: replace the files with final licensed art before release.
-import emblem from './images/emblem.png';
+import logoTitle from './images/logo-title.svg'; // RIVERBOUND wordmark only (Welcome title)
+import logoWide from './images/logo-wide.svg'; // emblem + RIVERBOUND wordmark (17 Nov 2026)
+import emblem from './images/emblem.svg'; // Riverbound emblem (17 Nov 2026), sharp at any size
 import equipmentSprites from './images/items/equipment-sprites.webp';
 import rewardChestOpen from './images/items/reward-chest-open.webp';
 import alex from './images/portraits/alex.webp';
@@ -21,6 +23,8 @@ import reedMarsh from './images/scenes/reed-marsh.webp';
 import riverAccident from './images/scenes/river-accident.webp';
 import scoutRescue from './images/scenes/scout-rescue.webp';
 import welcomeRiver from './images/scenes/welcome-river.webp';
+import alexWalk from './images/walkers/alex-walk.webp';
+import finnWalk from './images/walkers/finn-walk.webp';
 
 /** Full-screen backgrounds, 1440 x 900. */
 export const scenes = {
@@ -47,9 +51,18 @@ export const portraits = {
   tess,
 } as const;
 
+/**
+ * Walking sprites for the camp walk (17 Nov 2026): two painted frames side by side (each 238 x 360,
+ * transparent), facing right. Made from the character-selection portraits.
+ */
+export const walkers = {
+  female: alexWalk,
+  male: finnWalk,
+} as const;
+
 export const items = {
   equipmentSprites, // 1536 x 1536 sprite sheet with transparent background
   rewardChestOpen, // 768 x 768, feeding reward
 } as const;
 
-export { emblem };
+export { emblem, logoTitle, logoWide };

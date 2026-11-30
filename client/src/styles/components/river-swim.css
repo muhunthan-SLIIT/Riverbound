@@ -1,0 +1,364 @@
+/* River swim (1 Dec 2026): the full-screen runner between crossings. Living River palette from tokens.css. */
+.swim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--color-river);
+  color: var(--color-paper);
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+.swim__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------- HUD ---------- */
+.swim__hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: linear-gradient(rgb(7 59 58 / 85%), rgb(7 59 58 / 0%));
+  pointer-events: none;
+}
+.swim__hud > * {
+  pointer-events: auto;
+}
+.swim__where {
+  min-width: 0;
+  flex: 1 1 320px;
+  max-width: 460px;
+}
+.swim__eyebrow {
+  margin: 0;
+}
+.swim__title {
+  margin: 2px 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.4vw, 28px);
+  line-height: 1.2;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 50%);
+}
+.swim__progress {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: rgb(16 37 49 / 80%);
+  border: 1px solid rgb(244 232 204 / 35%);
+}
+.swim__progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-water), var(--color-gold));
+  transition: width 0.12s linear;
+}
+.swim__progress-wreck {
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  color: var(--color-gold);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 60%);
+}
+.swim__tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+}
+.swim__stats {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 var(--space-2) 0 0;
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 60%);
+}
+.swim__calm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: 999px;
+  background: rgb(16 37 49 / 80%);
+  font-weight: 600;
+  cursor: pointer;
+}
+.swim__calm input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-gold);
+}
+
+/* ---------- middle of the screen: countdown, pause, arrival ---------- */
+.swim__center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  pointer-events: none;
+}
+.swim__center > .panel {
+  pointer-events: auto;
+}
+.swim__count {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(64px, 10vw, 120px);
+  line-height: 1;
+  color: var(--color-gold);
+  text-shadow: 0 4px 18px rgb(0 0 0 / 55%);
+  animation: swim-pop 0.65s ease-out;
+}
+.swim__help {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: rgb(16 37 49 / 80%);
+  font-weight: 600;
+}
+.swim__arrived {
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  border-radius: 16px;
+  background: rgb(16 37 49 / 88%);
+  border: 1px solid var(--color-gold);
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 32px);
+  animation: swim-pop 0.4s ease-out;
+}
+.swim__bump {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-size: 34px;
+  color: var(--color-paper);
+  text-shadow: 0 3px 10px rgb(0 0 0 / 60%);
+  pointer-events: none;
+  animation: swim-bump 0.9s ease-out forwards;
+}
+.swim__card {
+  max-width: 420px;
+  padding: var(--space-5);
+  border: 1px solid rgb(244 232 204 / 25%);
+  border-radius: var(--radius-panel, 16px);
+  background: var(--color-ink);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+  text-align: left;
+}
+.swim__card-title {
+  margin: var(--space-1) 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: 26px;
+}
+.swim__card-text {
+  margin: 0 0 var(--space-4);
+  color: var(--color-muted);
+}
+.swim__card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.swim--card {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgb(7 59 58 / 92%);
+}
+
+/* ---------- touch controls ---------- */
+.swim__pad {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-4);
+  transform: translateX(-50%);
+  display: flex;
+  gap: var(--space-2);
+}
+.swim__pad-btn {
+  min-width: 64px;
+  min-height: 56px;
+  padding: 0 var(--space-3);
+  border: 1px solid rgb(244 232 204 / 40%);
+  border-radius: 16px;
+  background: rgb(16 37 49 / 72%);
+  color: var(--color-paper);
+  font: 700 22px/1 var(--font-body);
+  cursor: pointer;
+  touch-action: none;
+}
+.swim__pad-btn span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.swim__pad-btn:active {
+  background: rgb(242 189 82 / 35%);
+}
+.swim__pad-btn:focus-visible,
+.swim__calm:focus-within {
+  outline: 3px solid var(--color-emerald);
+  outline-offset: 2px;
+}
+/* With a keyboard and mouse the arrow keys are easier: keep the buttons small and quiet. */
+@media (hover: hover) and (pointer: fine) {
+  .swim__pad {
+    opacity: 0.55;
+  }
+  .swim__pad:hover,
+  .swim__pad:focus-within {
+    opacity: 1;
+  }
+}
+@media (max-width: 700px) {
+  .swim__hud {
+    bottom: 0; /* full height, so the buttons below can sit near the bottom of the screen */
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: linear-gradient(rgb(7 59 58 / 85%), rgb(7 59 58 / 0%) 130px);
+  }
+  /* Phones: the buttons sit just above the controls, so the river ahead stays clear. */
+  .swim__tools {
+    position: absolute;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(var(--space-4) + 64px);
+    justify-content: center;
+    gap: 6px;
+  }
+  .swim__tools .btn-chip,
+  .swim__calm {
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    font-size: 14px;
+  }
+  .swim__stats {
+    width: 100%;
+    justify-content: center;
+    margin: 0;
+    font-size: 14px;
+  }
+  .swim__help {
+    display: none;
+  }
+}
+
+@keyframes swim-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes swim-bump {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -110%) scale(1);
+  }
+}
+
+/* ---------- Game mode (1 Dec 2026): title card, distance meter and finish card ---------- */
+.swim__titlecard {
+  padding: var(--space-4) var(--space-6);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at center, rgb(7 59 58 / 78%), rgb(7 59 58 / 35%) 70%, rgb(7 59 58 / 0%));
+  text-align: center;
+  animation: swim-pop 0.5s ease-out;
+}
+.swim__region {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 72px);
+  line-height: 1.05;
+  color: var(--color-paper);
+  text-shadow: 0 4px 20px rgb(0 0 0 / 60%);
+}
+.swim__tagline {
+  margin: var(--space-2) 0 0;
+  font-size: clamp(16px, 1.6vw, 20px);
+  color: var(--color-paper);
+  text-shadow: 0 2px 10px rgb(0 0 0 / 70%);
+}
+.swim__metres {
+  margin: 6px 0 0;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--color-gold);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 70%);
+  font-variant-numeric: tabular-nums;
+}
+.swim__finish {
+  pointer-events: auto;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-gold);
+  border-radius: 18px;
+  background: rgb(16 37 49 / 92%);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 50%);
+  animation: swim-pop 0.4s ease-out;
+}
+.swim__finish .swim__arrived {
+  padding: 0;
+  border: 0;
+  background: none;
+  animation: none;
+}
+.swim__results {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(76px, auto));
+  gap: var(--space-3);
+  margin: 0;
+}
+.swim__results div {
+  text-align: center;
+}
+.swim__results dt {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.swim__results dd {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: var(--color-paper);
+}
+@media (max-width: 700px) {
+  .swim__results {
+    grid-template-columns: repeat(2, minmax(90px, auto));
+  }
+}

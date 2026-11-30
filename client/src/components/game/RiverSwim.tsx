@@ -1,0 +1,447 @@
+// River swim (1 Dec 2026): the runner between crossings. Shown full screen when the player sets off on a
+// route and after each cleared crossing; when the explorer reaches the sunken wreck, onArrive runs and the
+// page asks the server for the next counting crossing (so the server's timer only starts at the wreck).
+//
+// The explorer, the boat, rocks, logs and branches are painted sprites (sprites.ts); the rest is drawn.
+// LOOKS ONLY: hits slow the explorer down for a moment and nothing else. Coins, hearts, points and
+// progress are still decided by the server at each crossing. Players can always skip the swim, or turn
+// on "Calm swim" to let the explorer steer by themselves. With reduced motion there is no runner at all,
+// just a short card and a Continue button.
+//
+// Controls: ← → (or A D) change lane, ↑ / W / Space jump over logs, ↓ / S dive under branches, Esc pauses.
+// On touch screens: swipe, or use the buttons at the bottom.
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import type { CharacterId, RegionId, WeatherKind } from '@riverbound/shared';
+import { getRegion } from '@riverbound/shared';
+import { scenes } from '../../assets/art.ts';
+import { SWIM_COURSES, autoInput, createSwim, stepSwim, type SwimInput, type SwimState } from '../../game/swim/engine.ts';
+import { createSwimRenderer, type SwimLook, type SwimRenderer } from '../../game/swim/draw.ts';
+import { loadRiverTextures, loadSwimSprites } from '../../game/swim/sprites.ts';
+import { prefersReducedMotion } from './NetCastAnimation.tsx';
+import '../../styles/components/river-swim.css';
+
+type Props = {
+  regionId: RegionId;
+  character: CharacterId;
+  /** Which crossing the explorer is swimming to (1-based) and how many the region has. */
+  leg: number;
+  legs: number;
+  weather?: WeatherKind | null;
+  onArrive: () => void;
+};
+
+type Phase = 'ready' | 'swim' | 'paused' | 'arrived';
+
+const CALM_KEY = 'riverbound.calmSwim';
+/** The finish card waits for the player, but moves on by itself after this long. */
+const ARRIVE_AUTO_MS = 6000;
+const SWIPE_MIN = 28;
+
+const LOOKS: Record<RegionId, Omit<SwimLook, 'backdrop' | 'rain' | 'hair' | 'lifeJacket'> & { art: keyof typeof scenes; tagline: string }> = {
+  shallow_bend: { art: 'fishingRiverbank', waterFar: '#5cc4b8', waterNear: '#1e7f7a', bank: '#2f5f33', bankDark: '#1d3f2a', banks: 'jungle', fog: 0.1, boat: false, sunX: 0.42, grade: 'rgb(255 220 150 / 6%)', landmarks: 'jetty', tagline: 'Calm water, old jetty posts. Find the sunken boat.' },
+  reed_marsh: { art: 'reedMarsh', waterFar: '#86b9a3', waterNear: '#2f6a5c', bank: '#4a6436', bankDark: '#2c4228', banks: 'reeds', fog: 0.55, boat: false, sunX: null, grade: 'rgb(120 170 150 / 10%)', landmarks: 'lanterns', tagline: 'Follow the lanterns through the fog.' },
+  rapid_gorge: { art: 'crossingGorge', waterFar: '#7fd0d8', waterNear: '#1d6a7c', bank: '#4b4943', bankDark: '#2f2e2a', banks: 'rocks', fog: 0.15, boat: false, sunX: 0.46, grade: 'rgb(255 210 140 / 5%)', landmarks: 'bridge', tagline: 'White water under the rope bridge. Stay sharp.' },
+  final_crossing: { art: 'finalEscape', waterFar: '#6cc3d0', waterNear: '#1a5f73', bank: '#2f5f3a', bankDark: '#1d3f2a', banks: 'jungle', fog: 0.1, boat: true, sunX: 0.72, grade: 'rgb(255 214 140 / 9%)', landmarks: 'dock', tagline: 'Row the crew home. The rescue dock is in sight.' },
+};
+
+const BEST_KEY = (regionId: RegionId) => `riverbound.swimBest.${regionId}`;
+function readBest(regionId: RegionId): number | null {
+  try {
+    const v = Number(window.localStorage.getItem(BEST_KEY(regionId)));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+function saveBest(regionId: RegionId, seconds: number) {
+  try {
+    window.localStorage.setItem(BEST_KEY(regionId), seconds.toFixed(1));
+  } catch {
+    /* not remembered in private mode */
+  }
+}
+
+function readCalm(): boolean {
+  try {
+    return window.localStorage.getItem(CALM_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveCalm(on: boolean) {
+  try {
+    window.localStorage.setItem(CALM_KEY, on ? '1' : '0');
+  } catch {
+    /* private mode: the setting just is not remembered */
+  }
+}
+
+export function RiverSwim(props: Props) {
+  const [still] = useState(prefersReducedMotion);
+  return still ? <CalmCard {...props} /> : <SwimRunner {...props} />;
+}
+
+/** Reduced motion: no runner, just the journey in words. */
+function CalmCard({ regionId, leg, legs, onArrive }: Props) {
+  const region = getRegion(regionId);
+  const button = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => button.current?.focus(), []);
+  const boat = regionId === 'final_crossing';
+  return (
+    <div className="swim swim--card" role="dialog" aria-modal="true" aria-labelledby="swim-title">
+      <div className="panel swim__card">
+        <p className="eyebrow">{region.name}</p>
+        <h2 id="swim-title" className="swim__card-title">
+          {boat ? 'You row on to the next wreck.' : 'You swim on to the next wreck.'}
+        </h2>
+        <p className="swim__card-text">
+          Crossing {leg} of {legs} is waiting at a sunken boat. Get ready to count the fish and the treasure chests.
+        </p>
+        <button ref={button} type="button" className="btn btn-primary" onClick={onArrive}>
+          Continue
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props) {
+  const region = getRegion(regionId);
+  const config = SWIM_COURSES[regionId];
+  const boat = regionId === 'final_crossing';
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stateRef = useRef<SwimState | null>(null);
+  const rendererRef = useRef<SwimRenderer | null>(null);
+  const inputRef = useRef<SwimInput>({});
+  const phaseRef = useRef<Phase>('ready');
+  const calmRef = useRef(readCalm());
+  const arrivedRef = useRef(false);
+  // The page's callback can change on every render; the frame loop must not restart because of it.
+  const onArriveRef = useRef(onArrive);
+  onArriveRef.current = onArrive;
+
+  const [phase, setPhaseState] = useState<Phase>('ready');
+  const [count, setCount] = useState(3);
+  const [calm, setCalm] = useState(calmRef.current);
+  const [hud, setHud] = useState({ progress: 0, hits: 0, dodges: 0 });
+  const [bump, setBump] = useState(0);
+  const [announce, setAnnounce] = useState('');
+  const [finishCard, setFinishCard] = useState<{ seconds: number; best: number | null; newBest: boolean } | null>(null);
+  const startRef = useRef<number | null>(null);
+  const autoRef = useRef<number | null>(null);
+  const look = LOOKS[regionId];
+  const metresLeft = Math.max(0, Math.round(config.length * (1 - hud.progress)));
+
+  const setPhase = useCallback((p: Phase) => {
+    phaseRef.current = p;
+    setPhaseState(p);
+  }, []);
+
+  const finish = useCallback(() => {
+    if (arrivedRef.current) return;
+    arrivedRef.current = true;
+    const st = stateRef.current;
+    const seconds = st && startRef.current !== null ? st.time - startRef.current : 0;
+    const best = readBest(regionId);
+    const newBest = seconds > 0 && (best === null || seconds < best);
+    if (newBest) saveBest(regionId, seconds);
+    setFinishCard({ seconds, best, newBest });
+    setPhase('arrived');
+    setAnnounce(`You reached the wreck in ${seconds.toFixed(1)} seconds. Crossing ${leg} of ${legs} is next.`);
+    autoRef.current = window.setTimeout(() => onArriveRef.current(), ARRIVE_AUTO_MS);
+  }, [leg, legs, regionId, setPhase]);
+
+  const goOn = useCallback(() => {
+    if (autoRef.current !== null) window.clearTimeout(autoRef.current);
+    autoRef.current = null;
+    onArriveRef.current();
+  }, []);
+  useEffect(() => () => {
+    if (autoRef.current !== null) window.clearTimeout(autoRef.current);
+  }, []);
+
+  const skip = useCallback(() => {
+    if (arrivedRef.current) return;
+    arrivedRef.current = true;
+    onArriveRef.current();
+  }, []);
+
+  // Set up the river, the drawing and the frame loop.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const look = LOOKS[regionId];
+    const backdrop = new Image();
+    backdrop.src = scenes[look.art];
+    const renderer = createSwimRenderer(canvas, {
+      ...look,
+      backdrop,
+      rain: weather === 'storm' ? 'storm' : weather === 'rain' ? 'rain' : 'none',
+      hair: character === 'female' ? 'long' : 'short',
+      lifeJacket: regionId !== 'shallow_bend',
+      sprites: loadSwimSprites(character),
+      textures: loadRiverTextures(regionId),
+    });
+    rendererRef.current = renderer;
+    const state = createSwim(config, (Date.now() & 0xffff) + leg * 7919);
+    stateRef.current = state;
+
+    let raf = 0;
+    let last = performance.now();
+    let hudAt = 0;
+    const frame = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const st = stateRef.current;
+      if (st) {
+        if (phaseRef.current === 'swim') {
+          if (startRef.current === null) startRef.current = st.time;
+          const wanted = inputRef.current;
+          inputRef.current = {};
+          const input = calmRef.current ? { ...autoInput(st), ...wanted } : wanted;
+          for (const e of stepSwim(st, config, dt, input)) {
+            if (e.type === 'hit') {
+              renderer.splash(true);
+              setBump((b) => b + 1);
+            } else if (e.type === 'jump' || e.type === 'dive') renderer.splash(false);
+            else if (e.type === 'finish') finish();
+          }
+          if (now - hudAt > 100) {
+            hudAt = now;
+            setHud({ progress: st.distance / config.length, hits: st.hits, dodges: st.dodges });
+          }
+        } else if (phaseRef.current === 'ready' || phaseRef.current === 'arrived') {
+          st.time += dt; // keep the water and the arms moving gently while waiting
+        }
+        renderer.draw(st, config);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    const onResize = () => renderer.resize();
+    window.addEventListener('resize', onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [regionId, character, weather, config, leg, finish]);
+
+  useEffect(() => rootRef.current?.focus(), []);
+
+  // 3, 2, 1, swim!
+  useEffect(() => {
+    if (phase !== 'ready') return;
+    if (count === 0) {
+      setPhase('swim');
+      return;
+    }
+    const id = window.setTimeout(() => setCount((c) => c - 1), 650);
+    return () => window.clearTimeout(id);
+  }, [phase, count, setPhase]);
+
+  // Keyboard.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key;
+      if (key === 'Escape' || key === 'p' || key === 'P') {
+        e.preventDefault();
+        if (phaseRef.current === 'swim') setPhase('paused');
+        else if (phaseRef.current === 'paused') setPhase('swim');
+        return;
+      }
+      if (phaseRef.current !== 'swim') return;
+      const input: SwimInput = {};
+      if (key === 'ArrowLeft' || key === 'a' || key === 'A') input.left = true;
+      else if (key === 'ArrowRight' || key === 'd' || key === 'D') input.right = true;
+      else if (key === 'ArrowUp' || key === 'w' || key === 'W' || key === ' ') input.up = true;
+      else if (key === 'ArrowDown' || key === 's' || key === 'S') input.down = true;
+      else return;
+      e.preventDefault();
+      inputRef.current = { ...inputRef.current, ...input };
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setPhase]);
+
+  // Pause when the tab is hidden.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden && phaseRef.current === 'swim') setPhase('paused');
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [setPhase]);
+
+  // "Bump!" fades out by itself.
+  useEffect(() => {
+    if (bump === 0) return;
+    setAnnounce('Bump! You slowed down for a moment.');
+    const id = window.setTimeout(() => setAnnounce(''), 1200);
+    return () => window.clearTimeout(id);
+  }, [bump]);
+
+  // Swipes on the river.
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const onPointerDown = (e: ReactPointerEvent) => {
+    swipe.current = { x: e.clientX, y: e.clientY };
+  };
+  const onPointerUp = (e: ReactPointerEvent) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start || phaseRef.current !== 'swim') return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
+    const input: SwimInput = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? { left: true } : { right: true }) : dy < 0 ? { up: true } : { down: true };
+    inputRef.current = { ...inputRef.current, ...input };
+  };
+  const send = (input: SwimInput) => {
+    if (phaseRef.current === 'swim') inputRef.current = { ...inputRef.current, ...input };
+  };
+  // Touch/mouse act on press (no delay); keyboard (Enter/Space on a focused button) acts on click.
+  const pad = (input: SwimInput) => ({
+    onPointerDown: (e: ReactPointerEvent) => {
+      e.preventDefault();
+      send(input);
+    },
+    onClick: (e: { detail: number }) => {
+      if (e.detail === 0) send(input);
+    },
+  });
+
+  const toggleCalm = () => {
+    const next = !calm;
+    calmRef.current = next;
+    setCalm(next);
+    saveCalm(next);
+  };
+
+  const pct = Math.round(hud.progress * 100);
+  const jumpWord = boat ? 'Hop' : 'Jump';
+  const diveWord = boat ? 'Duck' : 'Dive';
+
+  return (
+    <div ref={rootRef} className="swim" role="dialog" aria-modal="true" aria-labelledby="swim-title" tabIndex={-1}>
+      <canvas ref={canvasRef} className="swim__canvas" aria-hidden="true" onPointerDown={onPointerDown} onPointerUp={onPointerUp} />
+
+      <header className="swim__hud">
+        <div className="swim__where">
+          <p className="eyebrow swim__eyebrow">{region.name}</p>
+          <h2 id="swim-title" className="swim__title">
+            {boat ? 'Row' : 'Swim'} to crossing {leg} of {legs}
+          </h2>
+          <div className="swim__progress" role="progressbar" aria-label="Distance to the wreck" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+            <span className="swim__progress-fill" style={{ width: `${pct}%` }} />
+            <span className="swim__progress-wreck" aria-hidden="true">
+              ⚓
+            </span>
+          </div>
+          <p className="swim__metres" aria-hidden="true">
+            {metresLeft} m to the wreck
+          </p>
+        </div>
+        <div className="swim__tools">
+          <p className="swim__stats">
+            <span>Dodged {hud.dodges}</span>
+            <span>Bumps {hud.hits}</span>
+          </p>
+          <label className="swim__calm">
+            <input type="checkbox" checked={calm} onChange={toggleCalm} />
+            Calm swim
+          </label>
+          <button type="button" className="btn btn-chip" onClick={() => setPhase(phase === 'paused' ? 'swim' : 'paused')} disabled={phase === 'ready' || phase === 'arrived'}>
+            {phase === 'paused' ? 'Resume' : 'Pause'}
+          </button>
+          <button type="button" className="btn btn-chip" onClick={skip} disabled={phase === 'arrived'}>
+            Skip swim
+          </button>
+        </div>
+      </header>
+
+      {phase === 'ready' && (
+        <div className="swim__center" aria-hidden="true">
+          <div className="swim__titlecard">
+            <p className="eyebrow swim__eyebrow">
+              {boat ? 'Row' : 'Swim'} · crossing {leg} of {legs}
+            </p>
+            <p className="swim__region">{region.name}</p>
+            <p className="swim__tagline">{look.tagline}</p>
+          </div>
+          <p className="swim__count">{count > 0 ? count : boat ? 'Row!' : 'Swim!'}</p>
+          <p className="swim__help">
+            ← → change lane · ↑ {jumpWord.toLowerCase()} over logs · ↓ {diveWord.toLowerCase()} under branches
+          </p>
+        </div>
+      )}
+      {phase === 'paused' && (
+        <div className="swim__center">
+          <div className="panel swim__card">
+            <h3 className="swim__card-title">Paused</h3>
+            <p className="swim__card-text">Hits only slow you down. Hearts and coins are decided at the crossing.</p>
+            <div className="swim__card-actions">
+              <button type="button" className="btn btn-primary" onClick={() => setPhase('swim')} autoFocus>
+                Resume
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={skip}>
+                Skip to the wreck
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {phase === 'arrived' && finishCard && (
+        <div className="swim__center">
+          <div className="swim__finish" role="status">
+            <p className="swim__arrived">Sunken boat reached!</p>
+            <dl className="swim__results">
+              <div>
+                <dt>Time</dt>
+                <dd>{finishCard.seconds.toFixed(1)} s</dd>
+              </div>
+              <div>
+                <dt>Dodged</dt>
+                <dd>{hud.dodges}</dd>
+              </div>
+              <div>
+                <dt>Bumps</dt>
+                <dd>{hud.hits}</dd>
+              </div>
+              <div>
+                <dt>Best here</dt>
+                <dd>{finishCard.newBest ? 'New best!' : finishCard.best ? `${finishCard.best.toFixed(1)} s` : '—'}</dd>
+              </div>
+            </dl>
+            <button type="button" className="btn btn-primary" onClick={goOn} autoFocus>
+              Count the treasure →
+            </button>
+          </div>
+        </div>
+      )}
+      {bump > 0 && phase === 'swim' && (
+        <p key={bump} className="swim__bump" aria-hidden="true">
+          Bump!
+        </p>
+      )}
+
+      <div className="swim__pad" aria-label="Swim controls">
+        <button type="button" className="swim__pad-btn" {...pad({ left: true })} aria-label="Move left">
+          ←
+        </button>
+        <button type="button" className="swim__pad-btn" {...pad({ up: true })} aria-label={jumpWord}>
+          ↑ <span>{jumpWord}</span>
+        </button>
+        <button type="button" className="swim__pad-btn" {...pad({ down: true })} aria-label={diveWord}>
+          ↓ <span>{diveWord}</span>
+        </button>
+        <button type="button" className="swim__pad-btn" {...pad({ right: true })} aria-label="Move right">
+          →
+        </button>
+      </div>
+
+      <p className="visually-hidden" aria-live="polite">
+        {announce}
+      </p>
+    </div>
+  );
+}

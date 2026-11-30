@@ -23,6 +23,33 @@ import reedMarsh from './images/scenes/reed-marsh.webp';
 import riverAccident from './images/scenes/river-accident.webp';
 import scoutRescue from './images/scenes/scout-rescue.webp';
 import welcomeRiver from './images/scenes/welcome-river.webp';
+import swimAlex from './images/swim/alex-swim.webp';
+import swimFinn from './images/swim/finn-swim.webp';
+import jumpAlex from './images/swim/alex-jump.webp';
+import jumpFinn from './images/swim/finn-jump.webp';
+import diveAlex from './images/swim/alex-dive.webp';
+import diveFinn from './images/swim/finn-dive.webp';
+import boatAlex from './images/swim/alex-boat.webp';
+import boatFinn from './images/swim/finn-boat.webp';
+import swimRock from './images/swim/rock.webp';
+import swimLog from './images/swim/log.webp';
+import swimBranch from './images/swim/branch.webp';
+import waterShallow from './images/river/water-shallow.webp';
+import groundShallow from './images/river/ground-shallow.webp';
+import wallShallowL from './images/river/wall-shallow-l.webp';
+import wallShallowR from './images/river/wall-shallow-r.webp';
+import waterMarsh from './images/river/water-marsh.webp';
+import groundMarsh from './images/river/ground-marsh.webp';
+import wallMarshL from './images/river/wall-marsh-l.webp';
+import wallMarshR from './images/river/wall-marsh-r.webp';
+import waterGorge from './images/river/water-gorge.webp';
+import groundGorge from './images/river/ground-gorge.webp';
+import wallGorgeL from './images/river/wall-gorge-l.webp';
+import wallGorgeR from './images/river/wall-gorge-r.webp';
+import waterFinal from './images/river/water-final.webp';
+import groundFinal from './images/river/ground-final.webp';
+import wallFinalL from './images/river/wall-final-l.webp';
+import wallFinalR from './images/river/wall-final-r.webp';
 import alexWalk from './images/walkers/alex-walk.webp';
 import finnWalk from './images/walkers/finn-walk.webp';
 
@@ -58,6 +85,35 @@ export const portraits = {
 export const walkers = {
   female: alexWalk,
   male: finnWalk,
+} as const;
+
+/**
+ * River swim sprites (1 Dec 2026), transparent: swim strokes (2 frames), jump, dive, the crew's boat
+ * (Alex's boat has 2 rowing frames) and three obstacles. Layouts are in game/swim/sprites.ts.
+ */
+export const swimArt = {
+  alexSwim: swimAlex,
+  finnSwim: swimFinn,
+  alexJump: jumpAlex,
+  finnJump: jumpFinn,
+  alexDive: diveAlex,
+  finnDive: diveFinn,
+  alexBoat: boatAlex,
+  finnBoat: boatFinn,
+  rock: swimRock,
+  log: swimLog,
+  branch: swimBranch,
+} as const;
+
+/**
+ * River swim textures (1 Dec 2026), cut from each region's painting: seamless water (512 x 256),
+ * bank ground and two jungle walls with soft edges.
+ */
+export const riverArt = {
+  shallow_bend: { water: waterShallow, ground: groundShallow, wallLeft: wallShallowL, wallRight: wallShallowR },
+  reed_marsh: { water: waterMarsh, ground: groundMarsh, wallLeft: wallMarshL, wallRight: wallMarshR },
+  rapid_gorge: { water: waterGorge, ground: groundGorge, wallLeft: wallGorgeL, wallRight: wallGorgeR },
+  final_crossing: { water: waterFinal, ground: groundFinal, wallLeft: wallFinalL, wallRight: wallFinalR },
 } as const;
 
 export const items = {

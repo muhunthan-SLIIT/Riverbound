@@ -5,6 +5,8 @@
 // Timed or untimed is chosen here, before leaving; it cannot be changed mid-trip.
 // River weather: shown before leaving (what the trip would get now). Rain or storm takes 5 s off each
 // timed crossing. The server fixes the weather when the trip starts; during a trip the saved weather shows.
+// River swim (1 Dec 2026): "Start Expedition" first plays the swim to the first wreck (RiverSwim). Only when
+// the explorer arrives is the start request sent, so the server's crossing timer never runs during the swim.
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -20,6 +22,7 @@ import {
 } from '@riverbound/shared';
 import { scenes } from '../assets/art.ts';
 import { GameLayout } from '../components/game/GameLayout.tsx';
+import { RiverSwim } from '../components/game/RiverSwim.tsx';
 import { WeatherCard } from '../components/game/RiverWeather.tsx';
 import { useRegionWeather } from '../hooks/useRegionWeather.ts';
 import { useSound } from '../hooks/SoundContext.tsx';
@@ -96,6 +99,9 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
   const [timed, setTimed] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [swimming, setSwimming] = useState(false);
+  /** Already swum to the first wreck: if the start request fails, retry without swimming again. */
+  const [swum, setSwum] = useState(false);
   const actionKey = useRef(newActionKey());
   const forecast = useRegionWeather();
 
@@ -214,8 +220,12 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
             <button
               type="button"
               className="btn btn-primary route__start"
-              onClick={() => void go('start')}
-              disabled={pending || blocker !== null}
+              onClick={() => {
+                setError(null);
+                if (swum) void go('start');
+                else setSwimming(true);
+              }}
+              disabled={pending || swimming || blocker !== null}
               aria-busy={pending}
               aria-describedby="route-note"
             >
@@ -248,6 +258,21 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
           </p>
         )}
       </section>
+
+      {swimming && (
+        <RiverSwim
+          regionId={regionId}
+          character={c.character}
+          leg={1}
+          legs={region.encounters}
+          weather={weather?.kind ?? null}
+          onArrive={() => {
+            setSwimming(false);
+            setSwum(true);
+            void go('start');
+          }}
+        />
+      )}
     </main>
   );
 }

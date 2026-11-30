@@ -18,7 +18,7 @@
     "dev:server": "npm run dev -w @riverbound/server",
     "dev:worker": "npm run dev -w @riverbound/worker",
     "dev:client": "npm run dev -w @riverbound/client",
-    "test": "node --test \"shared/test/**/*.test.ts\" \"server/test/**/*.test.ts\" \"worker/test/**/*.test.ts\"",
+    "test": "node --test \"shared/test/**/*.test.ts\" \"server/test/**/*.test.ts\" \"worker/test/**/*.test.ts\" \"client/test/**/*.test.ts\"",
     "smoke": "npm run smoke -w @riverbound/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build -w @riverbound/client"

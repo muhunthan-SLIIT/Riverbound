@@ -8,6 +8,9 @@
 //     time up     -> same as both wrong (timed mode only; the deadline is kept on the server)
 // - Scout (Mira) reveals the fish count once per region; Medic (Jonah) restores one heart once per trip.
 // - If the picture really is broken on the server, it is swapped with no penalty.
+// - River swim (1 Dec 2026): after a cleared crossing, "Swim to the next crossing" plays the swim (RiverSwim)
+//   and only then asks the server for the next picture, so its timer starts at the wreck. A fresh picture
+//   after a miss comes straight away (the explorer is still at the same wreck).
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -20,6 +23,7 @@ import {
 } from '@riverbound/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { GameLayout } from '../components/game/GameLayout.tsx';
+import { RiverSwim } from '../components/game/RiverSwim.tsx';
 import { WeatherBadge, WeatherEffects } from '../components/game/RiverWeather.tsx';
 import { useSound } from '../hooks/SoundContext.tsx';
 import { ApiError, newActionKey } from '../services/apiClient.ts';
@@ -54,6 +58,10 @@ function CrossingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; 
   const [error, setError] = useState<string | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [busy, setBusy] = useState<null | 'answer' | 'next' | 'leave' | CompanionId>(null);
+  /** Crossing number (1-based) the explorer is swimming to, or null when not swimming. */
+  const [swimTo, setSwimTo] = useState<number | null>(null);
+  /** The swim is done for this crossing: if asking for the next picture fails, retry without swimming again. */
+  const [swum, setSwum] = useState(false);
   const answerKey = useRef(newActionKey());
   const actionKey = useRef(newActionKey());
 
@@ -69,6 +77,7 @@ function CrossingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; 
     setLoad({ status: 'loading' });
     setResult(null);
     setSubmitted(null);
+    setSwum(false);
     crossingApi
       .get(challengeId, controller.signal)
       .then(({ challenge }) => setLoad({ status: 'ready', challenge }))
@@ -202,7 +211,15 @@ function CrossingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; 
         {open ? (
           <AnswerForm challenge={challenge} campaign={c} busy={busy === 'answer'} disabled={busy !== null} onAnswer={sendAnswer} />
         ) : (
-          <Outcome challenge={challenge} campaign={c} result={result} submitted={submitted} busy={busy} onNext={nextPicture} />
+          <Outcome
+            challenge={challenge}
+            campaign={c}
+            result={result}
+            submitted={submitted}
+            busy={busy}
+            onNext={nextPicture}
+            onSwim={() => (swum ? void nextPicture() : setSwimTo(challenge.encounterIndex + 2))}
+          />
         )}
         {error && (
           <p className="form-alert cross__error" role="alert">
@@ -235,6 +252,21 @@ function CrossingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; 
           crossings you already cleared will not pay again.
         </p>
       </ConfirmDialog>
+
+      {swimTo !== null && (
+        <RiverSwim
+          regionId={challenge.regionId}
+          character={c.character}
+          leg={swimTo}
+          legs={challenge.encounters}
+          weather={c.expedition?.weather?.kind ?? null}
+          onArrive={() => {
+            setSwimTo(null);
+            setSwum(true);
+            void nextPicture();
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -468,6 +500,7 @@ function Outcome({
   submitted,
   busy,
   onNext,
+  onSwim,
 }: {
   challenge: CrossingChallengeDTO;
   campaign: CampaignDTO;
@@ -475,6 +508,8 @@ function Outcome({
   submitted: { fish: number; chests: number } | null;
   busy: string | null;
   onNext: () => void;
+  /** After a cleared crossing: swim to the next one first. */
+  onSwim: () => void;
 }) {
   const solution = challenge.solution;
   const lines: string[] = [];
@@ -499,7 +534,7 @@ function Outcome({
     action = { label: 'Continue', to: paths.failed(c.id) };
   } else if (c.state === 'crossing') {
     const cleared = result ? result.cleared : challenge.status === 'correct' || challenge.status === 'partial';
-    action = { label: cleared ? 'Next crossing' : 'Try a fresh picture', run: onNext };
+    action = cleared ? { label: 'Swim to the next crossing', run: onSwim } : { label: 'Try a fresh picture', run: onNext };
   } else {
     action = { label: 'Back to camp', to: paths.camp(c.id) };
   }

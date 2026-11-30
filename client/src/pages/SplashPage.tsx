@@ -2,9 +2,11 @@
 // It checks whether the player is already signed in, then "Enter the adventure" takes them
 // to the right place: Campaign selection (signed in) or Welcome (signed out).
 // If the server cannot be reached, it shows Retry instead of pretending the player is signed out.
+// Background (17 Nov 2026): the river painting is animated (camera drift, sun rays, mist, river glints,
+// fireflies, falling leaves) and the title elements rise in one after another. Still with reduced motion.
 import { useNavigate } from 'react-router-dom';
 import { Emblem } from '../components/Emblem.tsx';
-import { SceneBackground } from '../components/SceneBackground.tsx';
+import { AnimatedRiverScene } from '../components/AnimatedRiverScene.tsx';
 import { useSession } from '../hooks/SessionContext.tsx';
 import { paths } from '../routes/paths.ts';
 import '../styles/pages/splash.css';
@@ -25,7 +27,7 @@ export function SplashPage() {
 
   return (
     <main className="scene splash">
-      <SceneBackground scrim />
+      <AnimatedRiverScene />
 
       <div className="splash__content">
         <Emblem size={160} className="splash__emblem" />

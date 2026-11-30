@@ -81,3 +81,103 @@
 .splash__actions .btn-chip {
   color: var(--color-mist);
 }
+
+/* ---------- Entrance and idle motion (17 Nov 2026) ----------
+   The emblem floats in, then the title, tagline, ripple, status and button rise one after another.
+   The emblem then bobs gently like it is floating on water. Nothing here changes what the page does. */
+.splash__content {
+  /* a soft dark glow behind the text, so it stays readable over the moving scene */
+  padding: var(--space-6) var(--space-5);
+  border-radius: 48px;
+  background: radial-gradient(ellipse 60% 55% at 50% 50%, rgb(16 37 49 / 45%), transparent 75%);
+}
+.splash__emblem {
+  animation:
+    splash-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    splash-bob 5s ease-in-out 1s infinite;
+  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 35%));
+}
+.splash__title {
+  animation: splash-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+  text-shadow: 0 4px 24px rgb(0 0 0 / 45%);
+}
+.splash__tagline {
+  animation: splash-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s both;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 50%);
+}
+.splash__ripple {
+  animation: splash-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s both;
+}
+.splash__ripple--busy {
+  animation:
+    splash-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s both,
+    splash-ripple 1.6s linear infinite;
+}
+.splash__status {
+  animation: splash-rise 0.8s ease-out 0.75s both;
+}
+.splash__actions {
+  animation: splash-rise 0.8s ease-out 0.9s both;
+}
+/* A slow golden glow on the main button, inviting the click. */
+.splash__actions .btn-primary:not(:disabled) {
+  animation: splash-glow 3.2s ease-in-out 1.8s infinite;
+}
+@keyframes splash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes splash-grow {
+  from {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes splash-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(-2deg);
+  }
+}
+@keyframes splash-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(242 189 82 / 0%);
+  }
+  50% {
+    box-shadow: 0 0 28px 4px rgb(242 189 82 / 45%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash__emblem,
+  .splash__title,
+  .splash__tagline,
+  .splash__ripple,
+  .splash__status,
+  .splash__actions,
+  .splash__actions .btn-primary {
+    animation: none !important;
+  }
+}
+:root[data-reduced-motion] .splash__emblem,
+:root[data-reduced-motion] .splash__title,
+:root[data-reduced-motion] .splash__tagline,
+:root[data-reduced-motion] .splash__ripple,
+:root[data-reduced-motion] .splash__status,
+:root[data-reduced-motion] .splash__actions,
+:root[data-reduced-motion] .splash__actions .btn-primary {
+  animation: none !important;
+}

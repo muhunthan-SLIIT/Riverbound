@@ -1,9 +1,13 @@
 // Page 02: Welcome / game front page (Figma node 18:514).
 // Start Adventure -> Register, Sign In -> Sign in, How to Play / Credits -> Help page.
-// No guest play, social login or multiplayer controls (not in the MVP).
+// No guest play or multiplayer controls (not in the MVP).
+// 17 Nov 2026: the animated river scene (wind, mist, fireflies), the gold RIVERBOUND logo as the title
+// (the real heading text stays for screen readers), and an entrance where everything rises in turn.
 import { Link } from 'react-router-dom';
+import { logoTitle } from '../assets/art.ts';
+import { AnimatedRiverScene } from '../components/AnimatedRiverScene.tsx';
 import { Emblem } from '../components/Emblem.tsx';
-import { SceneBackground } from '../components/SceneBackground.tsx';
+import { ShineLogo } from '../components/ShineLogo.tsx';
 import { SoundToggle } from '../components/SoundToggle.tsx';
 import { paths } from '../routes/paths.ts';
 import '../styles/pages/welcome.css';
@@ -11,7 +15,7 @@ import '../styles/pages/welcome.css';
 export function WelcomePage() {
   return (
     <div className="scene welcome">
-      <SceneBackground />
+      <AnimatedRiverScene scrim={false} />
 
       <header className="welcome__header">
         <Link to={paths.welcome} className="welcome__brand" aria-label="Riverbound home">
@@ -23,7 +27,10 @@ export function WelcomePage() {
 
       <main className="welcome__main">
         <p className="eyebrow">A river. A crew. A way home.</p>
-        <h1 className="welcome__title">Riverbound</h1>
+        <h1 className="welcome__title">
+          <span className="visually-hidden">Riverbound</span>
+          <ShineLogo src={logoTitle} width={797} height={124} className="welcome__logo" />
+        </h1>
         <p className="welcome__hero">
           Find your crew. Brave the river.
           <br />
@@ -33,7 +40,7 @@ export function WelcomePage() {
         <div className="welcome__actions">
           <div className="welcome__primary">
             <Link to={paths.register} className="btn btn-primary btn-block">
-              Start Adventure <span aria-hidden="true">→</span>
+              Start Adventure <span className="welcome__arrow" aria-hidden="true">→</span>
             </Link>
             <Link to={paths.login} className="btn btn-secondary btn-block">
               Sign In

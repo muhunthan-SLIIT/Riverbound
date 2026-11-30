@@ -5,6 +5,7 @@ import type { CampaignDTO } from '@riverbound/shared';
 import type { scenes } from '../../assets/art.ts';
 import { useCampaign } from '../../hooks/useCampaign.ts';
 import { PageStatus } from '../PageStatus.tsx';
+import { AnimatedRiverScene, type SceneName } from '../AnimatedRiverScene.tsx';
 import { SceneBackground } from '../SceneBackground.tsx';
 import { CampNav } from './CampNav.tsx';
 import { Hud } from './Hud.tsx';
@@ -15,16 +16,18 @@ type Props = {
   className?: string;
   /** false during focused activities (feeding maths, crossings): the spec hides the camp navigation. */
   nav?: boolean;
+  /** Show the painting animated (and without camera drift, so clickable places stay lined up). */
+  animated?: SceneName;
   children: (campaign: CampaignDTO, setCampaign: (c: CampaignDTO) => void) => ReactNode;
 };
 
-export function GameLayout({ scene, className = '', nav = true, children }: Props) {
+export function GameLayout({ scene, className = '', nav = true, animated, children }: Props) {
   const { campaignId, load, reload, setCampaign } = useCampaign();
   if (load.status !== 'ready') return <PageStatus load={load} onRetry={() => void reload()} />;
 
   return (
     <div className={`scene game ${className}`}>
-      <SceneBackground scene={scene} />
+      {animated ? <AnimatedRiverScene scene={animated} scrim={false} still /> : <SceneBackground scene={scene} />}
       <Hud campaign={load.campaign} />
       <div className="game__body">{children(load.campaign, setCampaign)}</div>
       {nav && <CampNav campaignId={campaignId} />}

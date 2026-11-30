@@ -213,6 +213,143 @@
   }
 }
 
+/* ---------- Logo and animation (17 Nov 2026) ---------- */
+.auth__logo {
+  width: clamp(220px, 23vw, 330px);
+}
+
+.auth__headline-line {
+  display: block;
+}
+
+/* Entrance: logo, then the welcome lines, then the card and its contents rise one after another. */
+.auth__header {
+  animation: auth-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.auth__headline-line:nth-child(1) {
+  animation: auth-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+}
+.auth__headline-line:nth-child(2) {
+  animation: auth-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both;
+}
+.auth__subline {
+  animation: auth-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both;
+}
+.auth__card {
+  animation: auth-card 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+}
+.auth__card > * {
+  animation: auth-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.auth__card > :nth-child(1) { animation-delay: 0.45s; }
+.auth__card > :nth-child(2) { animation-delay: 0.55s; }
+.auth__card > :nth-child(3) { animation-delay: 0.65s; }
+.auth__card > :nth-child(4) { animation-delay: 0.75s; }
+.auth__card > :nth-child(5) { animation-delay: 0.85s; }
+.auth__card > :nth-child(6) { animation-delay: 0.95s; }
+
+/* A soft light that travels slowly around the edge of the card. */
+.auth__card {
+  position: relative;
+  isolation: isolate;
+}
+.auth__card::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  z-index: -1;
+  border-radius: calc(var(--radius-card) + 1.5px);
+  background: conic-gradient(
+    from var(--auth-angle, 0deg),
+    rgb(242 189 82 / 0%) 0deg,
+    rgb(242 189 82 / 85%) 40deg,
+    rgb(69 196 192 / 70%) 80deg,
+    rgb(242 189 82 / 0%) 130deg,
+    rgb(242 189 82 / 0%) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  padding: 1.5px;
+  animation: auth-edge 7s linear infinite;
+  pointer-events: none;
+}
+@property --auth-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes auth-edge {
+  to {
+    --auth-angle: 360deg;
+  }
+}
+
+/* The main Sign In / Register button glows gently, inviting the click. */
+.auth__submit:not(:disabled) {
+  animation: auth-glow 3.4s ease-in-out 1.6s infinite;
+}
+/* Inputs light up softly when focused. */
+.auth__form input:focus {
+  box-shadow: 0 0 0 4px rgb(242 189 82 / 25%);
+  transition: box-shadow 200ms ease;
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes auth-card {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes auth-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(242 189 82 / 0%);
+  }
+  50% {
+    box-shadow: 0 0 24px 3px rgb(242 189 82 / 42%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth__header,
+  .auth__headline-line,
+  .auth__subline,
+  .auth__card,
+  .auth__card > *,
+  .auth__card::before,
+  .auth__submit {
+    animation: none !important;
+  }
+}
+:root[data-reduced-motion] .auth__header,
+:root[data-reduced-motion] .auth__headline-line,
+:root[data-reduced-motion] .auth__subline,
+:root[data-reduced-motion] .auth__card,
+:root[data-reduced-motion] .auth__card > *,
+:root[data-reduced-motion] .auth__card::before,
+:root[data-reduced-motion] .auth__submit {
+  animation: none !important;
+}
+
 /* ---------- Tablet and mobile ---------- */
 @media (max-width: 1024px) {
   .auth {
@@ -240,9 +377,8 @@
   .auth__wordmark {
     font-size: 20px;
   }
-  .auth__brand img {
-    width: 48px;
-    height: 48px;
+  .auth__logo {
+    width: 200px;
   }
   .auth__card {
     padding: var(--space-5);

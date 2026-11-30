@@ -139,3 +139,138 @@
     height: 48px;
   }
 }
+
+/* ---------- Logo title and animation (17 Nov 2026) ---------- */
+.welcome__logo {
+  width: clamp(300px, 46vw, 660px);
+  margin-left: 4px;
+}
+.welcome__brand img {
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 40%));
+}
+
+/* Entrance: header, small line, logo, hero text, buttons and footer rise in one after another. */
+.welcome__header {
+  animation: welcome-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.welcome__main > .eyebrow {
+  animation: welcome-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+}
+.welcome__logo {
+  animation: welcome-logo 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both;
+}
+.welcome__hero {
+  animation: welcome-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s both;
+}
+.welcome__primary > :nth-child(1) {
+  animation: welcome-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.75s both;
+}
+.welcome__primary > :nth-child(2) {
+  animation: welcome-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.85s both;
+}
+.welcome__links {
+  animation: welcome-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.95s both;
+}
+.welcome__footer {
+  animation: welcome-fade 1.2s ease-out 1.2s both;
+}
+
+/* Start Adventure glows, and its arrow nudges forward. */
+.welcome__primary .btn-primary {
+  animation:
+    welcome-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.75s both,
+    welcome-glow 3.4s ease-in-out 2s infinite;
+}
+.welcome__arrow {
+  display: inline-block;
+  animation: welcome-nudge 1.6s ease-in-out 2s infinite;
+}
+/* Buttons lift a little on hover. */
+.welcome__primary .btn,
+.welcome__links .btn {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+.welcome__primary .btn:hover,
+.welcome__links .btn:hover {
+  transform: translateY(-2px);
+}
+
+@keyframes welcome-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes welcome-logo {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.94);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes welcome-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes welcome-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(242 189 82 / 0%);
+  }
+  50% {
+    box-shadow: 0 0 26px 4px rgb(242 189 82 / 45%);
+  }
+}
+@keyframes welcome-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome__header,
+  .welcome__main > .eyebrow,
+  .welcome__logo,
+  .welcome__hero,
+  .welcome__primary > *,
+  .welcome__primary .btn-primary,
+  .welcome__links,
+  .welcome__footer,
+  .welcome__arrow {
+    animation: none !important;
+  }
+  .welcome__primary .btn:hover,
+  .welcome__links .btn:hover {
+    transform: none;
+  }
+}
+:root[data-reduced-motion] .welcome__header,
+:root[data-reduced-motion] .welcome__main > .eyebrow,
+:root[data-reduced-motion] .welcome__logo,
+:root[data-reduced-motion] .welcome__hero,
+:root[data-reduced-motion] .welcome__primary > *,
+:root[data-reduced-motion] .welcome__primary .btn-primary,
+:root[data-reduced-motion] .welcome__links,
+:root[data-reduced-motion] .welcome__footer,
+:root[data-reduced-motion] .welcome__arrow {
+  animation: none !important;
+}

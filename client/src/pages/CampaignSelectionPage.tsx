@@ -4,13 +4,15 @@
 //   - One unfinished journey per account. "Continue Adventure" resumes it exactly where it was saved.
 //   - To start again, the player must confirm "Abandon and start new". The old journey is archived
 //     (POST /api/campaigns/:id/abandon), never deleted, and stays listed read-only.
+// 17 Nov 2026: the camp painting is animated (campfire flicker, embers and smoke, lanterns, swaying
+// palms, ripples around the dock posts, fireflies) and the journal rises in piece by piece.
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHARACTERS, MAX_HEARTS, campNameFor, type CampaignDTO } from '@riverbound/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { Emblem } from '../components/Emblem.tsx';
 import { Portrait } from '../components/Portrait.tsx';
-import { SceneBackground } from '../components/SceneBackground.tsx';
+import { AnimatedRiverScene } from '../components/AnimatedRiverScene.tsx';
 import { useSession } from '../hooks/SessionContext.tsx';
 import { campaignApi } from '../services/gameApi.ts';
 import { isUnfinished, resumePath } from '../routes/resume.ts';
@@ -79,8 +81,7 @@ export function CampaignSelectionPage() {
 
   return (
     <div className="scene journal">
-      <SceneBackground scene="campHub" />
-      <div className="journal__backdrop" aria-hidden="true" />
+      <AnimatedRiverScene scene="camp" scrim="even" />
 
       <header className="journal__header">
         <Link to={paths.welcome} aria-label="Riverbound home">

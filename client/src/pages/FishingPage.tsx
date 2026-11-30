@@ -3,6 +3,9 @@
 // The server decides how many fish you get (hand net: a random 1-4 per catch, rules v2.4). There is no quiz and no Fish API here.
 // If the connection drops, "Retry" re-sends the SAME key, so an uncertain catch can never count twice.
 //
+// Living scene (17 Nov 2026): the riverbank painting is animated (flowing river, swaying jungle, sun rays,
+// mist, ripples, fireflies) but the explorer stays still, so the net still starts at her hands.
+//
 // Animation (15 Nov 2026): the explorer casts a hand net, waits for a bite and lifts it. The request is
 // sent at the start of the cast; the fish appears in the net only once the server has confirmed the catch,
 // and an empty net comes up if it failed. With reduced motion the catch is shown instantly instead.
@@ -25,7 +28,7 @@ type CatchState =
   | { kind: 'error'; message: string; canRetry: boolean };
 
 export function FishingPage() {
-  return <GameLayout scene="fishingRiverbank" className="fishing">{(c, set) => <FishingContent campaign={c} setCampaign={set} />}</GameLayout>;
+  return <GameLayout scene="fishingRiverbank" animated="fishing" className="fishing">{(c, set) => <FishingContent campaign={c} setCampaign={set} />}</GameLayout>;
 }
 
 function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampaign: (c: CampaignDTO) => void }) {

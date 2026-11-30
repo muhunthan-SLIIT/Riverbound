@@ -6,13 +6,6 @@
   padding: var(--space-6) var(--space-7) var(--space-5);
 }
 
-.journal__backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: rgb(16 37 49 / 50%);
-}
-
 .journal__header {
   display: flex;
   align-items: center;
@@ -248,4 +241,132 @@
   .new-card {
     padding: var(--space-5);
   }
+}
+
+/* ---------- Animation (17 Nov 2026) ----------
+   The header, title and cards rise in one after another; the Continue button glows; cards lift on hover. */
+.journal__header {
+  animation: journal-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.journal__header img {
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 45%));
+}
+.journal__title {
+  animation: journal-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+  text-shadow: 0 4px 20px rgb(0 0 0 / 45%);
+}
+.journal__subtitle {
+  animation: journal-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+}
+.journal__cards > :nth-child(1) {
+  animation: journal-card 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both;
+}
+.journal__cards > :nth-child(2) {
+  animation: journal-card 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both;
+}
+.journal__earlier {
+  animation: journal-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s both;
+}
+.earlier-list__item {
+  animation: journal-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.earlier-list__item:nth-child(1) { animation-delay: 0.7s; }
+.earlier-list__item:nth-child(2) { animation-delay: 0.78s; }
+.earlier-list__item:nth-child(3) { animation-delay: 0.86s; }
+.earlier-list__item:nth-child(n + 4) { animation-delay: 0.94s; }
+.journal__note {
+  animation: journal-fade 1s ease-out 0.9s both;
+}
+
+/* The saved journey card: a warm shadow, and the portrait gets a soft golden frame. */
+.journey-card {
+  box-shadow: 0 18px 50px rgb(0 0 0 / 35%);
+}
+.journey-card__portrait {
+  box-shadow:
+    0 0 0 3px var(--color-gold),
+    0 8px 22px rgb(0 0 0 / 30%);
+}
+.new-card {
+  box-shadow: 0 18px 50px rgb(0 0 0 / 35%);
+  border: 1px solid rgb(242 189 82 / 25%);
+}
+.journey-card,
+.new-card {
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease;
+}
+.journey-card:not(.journey-card--empty):hover,
+.new-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 26px 60px rgb(0 0 0 / 42%);
+}
+.journey-card__button {
+  animation: journal-glow 3.4s ease-in-out 1.6s infinite;
+}
+
+@keyframes journal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes journal-card {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes journal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes journal-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(242 189 82 / 0%);
+  }
+  50% {
+    box-shadow: 0 0 24px 4px rgb(242 189 82 / 45%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal__header,
+  .journal__title,
+  .journal__subtitle,
+  .journal__cards > *,
+  .journal__earlier,
+  .earlier-list__item,
+  .journal__note,
+  .journey-card__button {
+    animation: none !important;
+  }
+  .journey-card:hover,
+  .new-card:hover {
+    transform: none;
+  }
+}
+:root[data-reduced-motion] .journal__header,
+:root[data-reduced-motion] .journal__title,
+:root[data-reduced-motion] .journal__subtitle,
+:root[data-reduced-motion] .journal__cards > *,
+:root[data-reduced-motion] .journal__earlier,
+:root[data-reduced-motion] .earlier-list__item,
+:root[data-reduced-motion] .journal__note,
+:root[data-reduced-motion] .journey-card__button {
+  animation: none !important;
 }

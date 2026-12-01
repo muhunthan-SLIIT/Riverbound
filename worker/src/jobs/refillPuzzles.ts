@@ -20,11 +20,18 @@ async function fetchWithRetry(baseUrl: string, maxRetries: number) {
   throw lastError instanceof Error ? lastError : new ProviderError('Fish API unavailable');
 }
 
+/** Pictures that fit every region's crossing limits (Shallow Bend is the strictest: 1-4 chests, 1-12 fish). */
+const FITS_EVERY_REGION = { chestCount: { $gte: 1, $lte: 4 }, fishCount: { $gte: 1, $lte: 12 } };
+
 export async function refillPuzzles(options: RefillOptions): Promise<{ added: number; message: string }> {
   // Only puzzles not yet handed out count: feeding and crossings each claim puzzles for good (v2.5).
-  const ready = await Content.countDocuments({ source: 'fish_api', status: 'ready', usedFor: null });
-  const needed = Math.min(options.maxPerRun, options.targetPoolSize - ready);
-  if (needed <= 0) return { added: 0, message: `pool full (${ready} ready)` };
+  const unused = { source: 'fish_api', status: 'ready', usedFor: null };
+  const ready = await Content.countDocuments(unused);
+  // Only Fish API pictures are shown (2 Dec 2026), so also keep enough that fit even the easiest route.
+  const fitting = await Content.countDocuments({ ...unused, ...FITS_EVERY_REGION });
+  const minFitting = Math.ceil(options.targetPoolSize / 3);
+  const needed = Math.min(options.maxPerRun, Math.max(options.targetPoolSize - ready, minFitting - fitting));
+  if (needed <= 0) return { added: 0, message: `pool full (${ready} ready, ${fitting} fit every region)` };
 
   let added = 0;
   let duplicates = 0;

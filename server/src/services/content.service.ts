@@ -29,20 +29,26 @@ export async function claimPuzzle({ campaignId, use, fishMax, chestMax, session,
   // Prefer pictures this player has not seen for this purpose before.
   const seen = (await Challenge.distinct('content', { campaign: campaignId, type: use }).session(session)) as Types.ObjectId[];
 
+  // Only Fish API pictures are handed out (2 Dec 2026): a picture this player has not seen first, then
+  // one they have seen. The locally drawn scenes are used only when LOCAL_FALLBACK_SCENES=on is set
+  // (off by default), e.g. to demonstrate the game still working while the Fish API is down.
+  const sources: ('fish_api' | 'local')[] = process.env.LOCAL_FALLBACK_SCENES === 'on' ? ['fish_api', 'local'] : ['fish_api'];
   for (const avoid of [[...seen, ...exclude], exclude]) {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const [picked] = await Content.aggregate<{ _id: Types.ObjectId }>([
-        { $match: { ...fits, _id: { $nin: avoid } } },
-        { $sample: { size: 1 } },
-        { $project: { _id: 1 } },
-      ]).session(session);
-      if (!picked) break;
-      const claimed = await Content.findOneAndUpdate(
-        { _id: picked._id, usedFor: { $in: [null, use] } },
-        { $set: { usedFor: use } },
-        { new: true, session },
-      ).select('fishCount chestCount usedFor');
-      if (claimed) return claimed;
+    for (const source of sources) {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const [picked] = await Content.aggregate<{ _id: Types.ObjectId }>([
+          { $match: { ...fits, source, _id: { $nin: avoid } } },
+          { $sample: { size: 1 } },
+          { $project: { _id: 1 } },
+        ]).session(session);
+        if (!picked) break;
+        const claimed = await Content.findOneAndUpdate(
+          { _id: picked._id, usedFor: { $in: [null, use] } },
+          { $set: { usedFor: use } },
+          { new: true, session },
+        ).select('fishCount chestCount usedFor');
+        if (claimed) return claimed;
+      }
     }
   }
   return null;

@@ -41,8 +41,9 @@ async function main(): Promise<void> {
   const sounds = () => runJob('refresh-sounds', 5 * 60_000, () => refreshSounds(settings.freesoundKey));
   const weather = () => runJob('refresh-weather', 5 * 60_000, () => refreshWeather(settings.weatherUrl));
 
-  // On start-up: make sure fallback puzzles exist, then fill the pools.
-  await runJob('local-scenes', 60_000, () => ensureLocalScenes(24));
+  // On start-up fill the pools. Locally drawn fallback scenes are only made when LOCAL_FALLBACK_SCENES=on
+  // (off by default: players only ever see Fish API pictures, 2 Dec 2026).
+  if (process.env.LOCAL_FALLBACK_SCENES === 'on') await runJob('local-scenes', 60_000, () => ensureLocalScenes(24));
   await puzzles();
   await sounds();
   await weather();

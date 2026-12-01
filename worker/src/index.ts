@@ -4,7 +4,7 @@
 import cron from 'node-cron';
 import { connectDatabase, disconnectDatabase } from '@riverbound/server/db';
 import '@riverbound/server/models';
-import { runJob } from './jobs/lease.ts';
+import { releaseAllLeases, runJob } from './jobs/lease.ts';
 import { ensureLocalScenes } from './jobs/localScenes.ts';
 import { refillPuzzles } from './jobs/refillPuzzles.ts';
 import { refreshSounds } from './jobs/refreshSounds.ts';
@@ -56,6 +56,7 @@ async function main(): Promise<void> {
   );
 
   const shutdown = async () => {
+    await releaseAllLeases().catch(() => undefined); // never block shutdown on this
     await disconnectDatabase();
     process.exit(0);
   };

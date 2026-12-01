@@ -5,8 +5,10 @@
 // Timed or untimed is chosen here, before leaving; it cannot be changed mid-trip.
 // River weather: shown before leaving (what the trip would get now). Rain or storm takes 5 s off each
 // timed crossing. The server fixes the weather when the trip starts; during a trip the saved weather shows.
-// River swim (1 Dec 2026): "Start Expedition" first plays the swim to the first wreck (RiverSwim). Only when
-// the explorer arrives is the start request sent, so the server's crossing timer never runs during the swim.
+// River swim (1 Dec 2026; danger checks 2 Dec 2026, rules v2.6): "Start Expedition" starts the trip on the
+// server WITHOUT a crossing yet (swimFirst), then plays the swim to the first wreck (RiverSwim). Hitting a
+// danger on the way opens a danger check. At the wreck the first crossing is requested (route/next), so its
+// timer never runs during the swim.
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -100,8 +102,6 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [swimming, setSwimming] = useState(false);
-  /** Already swum to the first wreck: if the start request fails, retry without swimming again. */
-  const [swum, setSwum] = useState(false);
   const actionKey = useRef(newActionKey());
   const forecast = useRegionWeather();
 
@@ -124,11 +124,17 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
     setPending(true);
     setError(null);
     try {
-      const res = action === 'start' ? await crossingApi.start(c.id, regionId, timed, actionKey.current) : await crossingApi.next(c.id, actionKey.current);
+      const res = action === 'start' ? await crossingApi.start(c.id, regionId, timed, actionKey.current, true) : await crossingApi.next(c.id, actionKey.current);
       actionKey.current = newActionKey();
       setCampaign(res.campaign);
       play('button');
-      navigate(paths.crossing(c.id, res.challenge.id));
+      if (res.challenge) {
+        navigate(paths.crossing(c.id, res.challenge.id));
+        return;
+      }
+      // The trip has started; swim to the first wreck (the crossing is asked for on arrival).
+      setPending(false);
+      setSwimming(true);
     } catch (err) {
       // After a lost connection keep the same key, so pressing again can never start two trips.
       const uncertain = err instanceof ApiError && (err.code === 'NETWORK' || err.status >= 500);
@@ -220,11 +226,7 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
             <button
               type="button"
               className="btn btn-primary route__start"
-              onClick={() => {
-                setError(null);
-                if (swum) void go('start');
-                else setSwimming(true);
-              }}
+              onClick={() => void go('start')}
               disabled={pending || swimming || blocker !== null}
               aria-busy={pending}
               aria-describedby="route-note"
@@ -268,8 +270,13 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
           weather={weather?.kind ?? null}
           onArrive={() => {
             setSwimming(false);
-            setSwum(true);
-            void go('start');
+            void go('continue');
+          }}
+          danger={{
+            campaignId: c.id,
+            hearts: c.hearts,
+            onCampaign: setCampaign,
+            onFailed: () => navigate(paths.failed(c.id)),
           }}
         />
       )}

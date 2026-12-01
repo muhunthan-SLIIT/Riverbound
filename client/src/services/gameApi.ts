@@ -7,10 +7,13 @@ import type {
   CrossingAnswerResult,
   CrossingChallengeDTO,
   FeedingAnswer,
+  HazardAnswerResult,
+  HazardStart,
   LeaderboardDTO,
   FeedingChallengeDTO,
   ItemId,
   RegionId,
+  RouteStart,
   ShopItem,
   WeatherListDTO,
   ShopItemDTO,
@@ -75,8 +78,9 @@ export const feedingApi = {
 type CrossingStart = { challenge: CrossingChallengeDTO; campaign: CampaignDTO };
 
 export const crossingApi = {
-  start: (id: string, regionId: RegionId, timed: boolean, key?: string) =>
-    api.post<CrossingStart>(`/campaigns/${id}/route/start`, { regionId, timed }, key),
+  /** swimFirst (rules v2.6): start the trip now, the first crossing comes after the swim (challenge is null). */
+  start: (id: string, regionId: RegionId, timed: boolean, key?: string, swimFirst = false) =>
+    api.post<RouteStart>(`/campaigns/${id}/route/start`, { regionId, timed, swimFirst }, key),
   next: (id: string, key?: string) => api.post<CrossingStart>(`/campaigns/${id}/route/next`, {}, key),
   get: (challengeId: string, signal?: AbortSignal) => api.get<{ challenge: CrossingChallengeDTO }>(`/challenges/${challengeId}`, signal),
   answer: (challengeId: string, body: { fish: number; chests: number } | { timeout: true }, key?: string) =>
@@ -85,6 +89,12 @@ export const crossingApi = {
   useCompanion: (id: string, companion: CompanionId, key?: string) =>
     api.post<{ hintFish: number | null; challenge: CrossingChallengeDTO | null; campaign: CampaignDTO }>(`/campaigns/${id}/companions/${companion}/use`, {}, key),
   returnToCamp: (id: string, key?: string) => api.post<CampaignResponse>(`/campaigns/${id}/return-to-camp`, {}, key),
+  /** Danger check (rules v2.6): the swimmer hit a danger. Answer it like a crossing; no coins, can cost a heart. */
+  startHazard: (id: string, key?: string) => api.post<HazardStart>(`/campaigns/${id}/hazard`, {}, key),
+  answerHazard: (challengeId: string, body: { fish: number; chests: number } | { timeout: true }, key?: string) =>
+    api.post<HazardAnswerResult>(`/challenges/${challengeId}/answer`, body, key),
+  /** The danger check's picture is really broken on the server: closed with no penalty. */
+  skipBrokenHazard: (challengeId: string, key?: string) => api.post<HazardStart>(`/challenges/${challengeId}/replacement`, {}, key),
 };
 
 export const leaderboardApi = {

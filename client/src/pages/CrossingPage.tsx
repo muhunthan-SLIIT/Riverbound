@@ -265,6 +265,15 @@ function CrossingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; 
             setSwum(true);
             void nextPicture();
           }}
+          danger={{
+            campaignId: c.id,
+            hearts: c.hearts,
+            onCampaign: setCampaign,
+            onFailed: () => {
+              setSwimTo(null);
+              navigate(paths.failed(c.id));
+            },
+          }}
         />
       )}
     </main>

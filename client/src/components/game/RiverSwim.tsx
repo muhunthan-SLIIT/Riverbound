@@ -11,12 +11,15 @@
 // Controls: ← → (or A D) change lane, ↑ / W / Space jump over logs, ↓ / S dive under branches, Esc pauses.
 // On touch screens: swipe, or use the buttons at the bottom.
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import type { CharacterId, RegionId, WeatherKind } from '@riverbound/shared';
-import { getRegion } from '@riverbound/shared';
+import type { CampaignDTO, CharacterId, HazardDTO, RegionId, WeatherKind } from '@riverbound/shared';
+import { HAZARD_CHECKS_PER_SWIM, MAX_HEARTS, getRegion } from '@riverbound/shared';
 import { scenes } from '../../assets/art.ts';
 import { SWIM_COURSES, autoInput, createSwim, stepSwim, type SwimInput, type SwimState } from '../../game/swim/engine.ts';
 import { createSwimRenderer, type SwimLook, type SwimRenderer } from '../../game/swim/draw.ts';
 import { loadRiverPlate, loadRiverTextures, loadSwimSprites } from '../../game/swim/sprites.ts';
+import { ApiError, newActionKey } from '../../services/apiClient.ts';
+import { crossingApi } from '../../services/gameApi.ts';
+import { DangerCheck } from './DangerCheck.tsx';
 import { prefersReducedMotion } from './NetCastAnimation.tsx';
 import '../../styles/components/river-swim.css';
 
@@ -28,9 +31,24 @@ type Props = {
   legs: number;
   weather?: WeatherKind | null;
   onArrive: () => void;
+  /**
+   * Danger checks (rules v2.6): when set, hitting a danger opens a Fish API counting picture from the
+   * server (both right = escape, otherwise -1 heart). Only during an expedition.
+   */
+  danger?: DangerChecks;
 };
 
-type Phase = 'ready' | 'swim' | 'paused' | 'arrived';
+export type DangerChecks = {
+  campaignId: string;
+  hearts: number;
+  onCampaign: (c: CampaignDTO) => void;
+  /** Out of hearts: the page goes to the expedition-failed screen. */
+  onFailed: () => void;
+};
+
+type Phase = 'ready' | 'swim' | 'paused' | 'arrived' | 'hazard';
+
+const DANGER_NAMES = { rock: 'a rock', log: 'a log', branch: 'a branch', croc: 'a crocodile', whirlpool: 'a whirlpool' } as const;
 
 const CALM_KEY = 'riverbound.calmSwim';
 /** The finish card waits for the player, but moves on by itself after this long. */
@@ -105,7 +123,7 @@ function CalmCard({ regionId, leg, legs, onArrive }: Props) {
   );
 }
 
-function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props) {
+function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger }: Props) {
   const region = getRegion(regionId);
   const config = SWIM_COURSES[regionId];
   const boat = regionId === 'final_crossing';
@@ -120,6 +138,12 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
   // The page's callback can change on every render; the frame loop must not restart because of it.
   const onArriveRef = useRef(onArrive);
   onArriveRef.current = onArrive;
+  // Danger checks: the latest callbacks, how many are left on this swim, and the open one.
+  const dangerRef = useRef(danger);
+  dangerRef.current = danger;
+  const checksLeftRef = useRef(HAZARD_CHECKS_PER_SWIM);
+  const [hazard, setHazard] = useState<{ hazard: HazardDTO; danger: string } | null>(null);
+  const [hazardLoading, setHazardLoading] = useState<string | null>(null);
 
   const [phase, setPhaseState] = useState<Phase>('ready');
   const [count, setCount] = useState(3);
@@ -160,6 +184,38 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
   useEffect(() => () => {
     if (autoRef.current !== null) window.clearTimeout(autoRef.current);
   }, []);
+
+  /** The swimmer hit a danger: pause and ask the server for a danger check (Fish API picture). */
+  const openHazard = useCallback(
+    (kind: keyof typeof DANGER_NAMES) => {
+      const d = dangerRef.current;
+      if (!d || checksLeftRef.current <= 0 || phaseRef.current !== 'swim') return;
+      checksLeftRef.current -= 1;
+      setPhase('hazard');
+      setHazardLoading(DANGER_NAMES[kind]);
+      crossingApi
+        .startHazard(d.campaignId, newActionKey())
+        .then((res) => {
+          d.onCampaign(res.campaign);
+          setHazard({ hazard: res.hazard, danger: DANGER_NAMES[kind] });
+        })
+        .catch((err: unknown) => {
+          // No check this time (limit reached, no pictures ready, connection): the hit only slows you down.
+          if (err instanceof ApiError && err.code === 'HAZARD_LIMIT') checksLeftRef.current = 0;
+          if (phaseRef.current === 'hazard') setPhase('swim');
+        })
+        .finally(() => setHazardLoading(null));
+    },
+    [setPhase],
+  );
+  const openHazardRef = useRef(openHazard);
+  openHazardRef.current = openHazard;
+
+  const closeHazard = (failed: boolean) => {
+    setHazard(null);
+    if (failed) dangerRef.current?.onFailed();
+    else setPhase('swim');
+  };
 
   const skip = useCallback(() => {
     if (arrivedRef.current) return;
@@ -205,6 +261,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
             if (e.type === 'hit') {
               renderer.splash(true);
               setBump((b) => b + 1);
+              openHazardRef.current(e.kind);
             } else if (e.type === 'jump' || e.type === 'dive') renderer.splash(false);
             else if (e.type === 'finish') finish();
           }
@@ -212,7 +269,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
             hudAt = now;
             setHud({ progress: st.distance / config.length, hits: st.hits, dodges: st.dodges });
           }
-        } else if (phaseRef.current === 'ready' || phaseRef.current === 'arrived') {
+        } else if (phaseRef.current === 'ready' || phaseRef.current === 'arrived' || phaseRef.current === 'hazard') {
           st.time += dt; // keep the water and the arms moving gently while waiting
         }
         renderer.draw(st, config);
@@ -344,6 +401,11 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
         </div>
         <div className="swim__tools">
           <p className="swim__stats">
+            {danger && (
+              <span className="swim__hearts" aria-label={`Hearts ${danger.hearts} of ${MAX_HEARTS}`}>
+                {'♥'.repeat(danger.hearts)}
+              </span>
+            )}
             <span>Dodged {hud.dodges}</span>
             <span>Bumps {hud.hits}</span>
           </p>
@@ -351,10 +413,10 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
             <input type="checkbox" checked={calm} onChange={toggleCalm} />
             Calm swim
           </label>
-          <button type="button" className="btn btn-chip" onClick={() => setPhase(phase === 'paused' ? 'swim' : 'paused')} disabled={phase === 'ready' || phase === 'arrived'}>
+          <button type="button" className="btn btn-chip" onClick={() => setPhase(phase === 'paused' ? 'swim' : 'paused')} disabled={phase === 'ready' || phase === 'arrived' || phase === 'hazard'}>
             {phase === 'paused' ? 'Resume' : 'Pause'}
           </button>
-          <button type="button" className="btn btn-chip" onClick={skip} disabled={phase === 'arrived'}>
+          <button type="button" className="btn btn-chip" onClick={skip} disabled={phase === 'arrived' || phase === 'hazard'}>
             Skip swim
           </button>
         </div>
@@ -372,6 +434,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
           <p className="swim__count">{count > 0 ? count : boat ? 'Row!' : 'Swim!'}</p>
           <p className="swim__help">
             ← → change lane · ↑ {jumpWord.toLowerCase()} over logs · ↓ {diveWord.toLowerCase()} under branches
+            {danger ? ' · hit a danger and you must count to escape' : ''}
           </p>
         </div>
       )}
@@ -379,7 +442,11 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
         <div className="swim__center">
           <div className="panel swim__card">
             <h3 className="swim__card-title">Paused</h3>
-            <p className="swim__card-text">Hits only slow you down. Hearts and coins are decided at the crossing.</p>
+            <p className="swim__card-text">
+              {danger
+                ? 'Hitting a danger opens a danger check: count the fish and chests right to escape, or lose a heart.'
+                : 'Hits only slow you down. Hearts and coins are decided at the crossing.'}
+            </p>
             <div className="swim__card-actions">
               <button type="button" className="btn btn-primary" onClick={() => setPhase('swim')} autoFocus>
                 Resume
@@ -418,6 +485,24 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
             </button>
           </div>
         </div>
+      )}
+      {phase === 'hazard' && hazardLoading && !hazard && (
+        <div className="swim__center">
+          <p className="swim__arrived" role="status">
+            You hit {hazardLoading}!
+          </p>
+        </div>
+      )}
+      {phase === 'hazard' && hazard && danger && (
+        <DangerCheck
+          key={hazard.hazard.id}
+          hazard={hazard.hazard}
+          danger={hazard.danger}
+          hearts={danger.hearts}
+          onResult={(res) => danger.onCampaign(res.campaign)}
+          onDone={closeHazard}
+          onBroken={() => closeHazard(false)}
+        />
       )}
       {bump > 0 && phase === 'swim' && (
         <p key={bump} className="swim__bump" aria-hidden="true">

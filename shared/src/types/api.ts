@@ -100,7 +100,37 @@ export type CrossingChallengeDTO = {
   solution: { fish: number; chests: number } | null;
 };
 
-export type ChallengeDTO = FeedingChallengeDTO | CrossingChallengeDTO;
+/**
+ * Danger check (rules v2.6): a Fish API counting picture opened when the swimmer hits a danger during the
+ * river swim. No coins or points; both counts right = escape, otherwise -1 heart.
+ */
+export type HazardDTO = {
+  id: string;
+  type: 'hazard';
+  regionId: RegionId;
+  timed: boolean;
+  deadline: string | null;
+  status: 'open' | 'correct' | 'wrong' | 'timeout' | 'cancelled';
+  imageUrl: string;
+  /** Correct counts: only after the check is resolved. */
+  solution: { fish: number; chests: number } | null;
+};
+
+export type HazardStart = { hazard: HazardDTO; campaign: CampaignDTO };
+
+export type HazardAnswerResult = {
+  result: 'escaped' | 'caught' | 'timeout';
+  heartsLost: number;
+  failed: boolean;
+  solution: { fish: number; chests: number };
+  hazard: HazardDTO;
+  campaign: CampaignDTO;
+};
+
+/** POST /route/start: with swimFirst the trip starts and the first crossing comes after the swim (challenge null). */
+export type RouteStart = { challenge: CrossingChallengeDTO | null; campaign: CampaignDTO };
+
+export type ChallengeDTO = FeedingChallengeDTO | CrossingChallengeDTO | HazardDTO;
 
 export type CrossingAnswerResult = {
   result: 'perfect' | 'partial' | 'incorrect' | 'timeout';

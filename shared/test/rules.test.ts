@@ -1,6 +1,7 @@
 // Unit tests for the shared game rules. Run with: npm test (or node --test shared/test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { HAZARD_CHECKS_PER_SWIM, resolveHazard } from '../src/rules/hazard.ts';
 import {
   FEEDING_TYPES,
   TYPES_BY_DIFFICULTY,
@@ -303,4 +304,21 @@ test('weather: bad API values are rejected', () => {
   assert.equal(isValidReading({ weatherCode: 61, rainMm: -1, windKmh: 10, gustKmh: 20 }), false);
   assert.equal(isValidReading({ weatherCode: 61, rainMm: 1, windKmh: Number.NaN, gustKmh: 20 }), false);
   assert.equal(isValidReading({ weatherCode: 61, rainMm: 1, windKmh: 10 }), false);
+});
+
+// ---- danger checks (rules v2.6) ----
+
+test('danger check: both counts right escapes with no loss; anything else costs one heart and never pays', () => {
+  const base = { fishCount: 8, chestCount: 4, expired: false };
+  assert.deepEqual(resolveHazard({ ...base, fishAnswer: 8, chestAnswer: 4, heartsBefore: 3 }), { category: 'escaped', heartsAfter: 3, failed: false });
+  // one count right is still caught (unlike a crossing, there is no "partial")
+  assert.deepEqual(resolveHazard({ ...base, fishAnswer: 8, chestAnswer: 1, heartsBefore: 3 }), { category: 'caught', heartsAfter: 2, failed: false });
+  assert.deepEqual(resolveHazard({ ...base, fishAnswer: 1, chestAnswer: 1, heartsBefore: 2 }), { category: 'caught', heartsAfter: 1, failed: false });
+  // last heart: the expedition ends
+  assert.deepEqual(resolveHazard({ ...base, fishAnswer: 0, chestAnswer: 0, heartsBefore: 1 }), { category: 'caught', heartsAfter: 0, failed: true });
+  // a late answer is a timeout even if correct
+  assert.deepEqual(resolveHazard({ ...base, fishAnswer: 8, chestAnswer: 4, heartsBefore: 3, expired: true }), { category: 'timeout', heartsAfter: 2, failed: false });
+  // the outcome has no coins or points at all
+  assert.equal('coins' in resolveHazard({ ...base, fishAnswer: 8, chestAnswer: 4, heartsBefore: 3 }), false);
+  assert.equal(HAZARD_CHECKS_PER_SWIM, 2);
 });

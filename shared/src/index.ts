@@ -7,6 +7,7 @@ export * from './rules/random.ts';
 export * from './rules/feeding.ts';
 export * from './rules/regions.ts';
 export * from './rules/crossing.ts';
+export * from './rules/hazard.ts';
 export * from './rules/sounds.ts';
 export * from './rules/account.ts';
 export * from './rules/weather.ts';
@@ -20,6 +21,10 @@ export type {
   CrossingAnswerResult,
   CrossingChallengeDTO,
   CrossingLogDTO,
+  HazardAnswerResult,
+  HazardDTO,
+  HazardStart,
+  RouteStart,
   RegionResultDTO,
   ExpeditionDTO,
   LeaderboardDTO,

@@ -7,6 +7,7 @@ import * as campaigns from '../services/campaign.service.ts';
 import * as challenges from '../services/challenge.service.ts';
 import * as crossing from '../services/crossing.service.ts';
 import * as feeding from '../services/feeding.service.ts';
+import * as hazard from '../services/hazard.service.ts';
 import { getLeaderboard } from '../services/leaderboard.service.ts';
 import { listSounds } from '../services/sound.service.ts';
 import { listRegionWeather } from '../services/weather.service.ts';
@@ -99,13 +100,18 @@ export const gameController = {
   },
   async replaceChallenge(req: Request, res: Response) {
     const key = requireActionKey(req.get('Idempotency-Key'));
-    res.json(await crossing.replaceCrossing(requireObjectId(req.params.challengeId), currentUserId(res), key));
+    res.json(await challenges.replaceAnyChallenge(requireObjectId(req.params.challengeId), currentUserId(res), key));
   },
 
   // ----- expeditions -----
   async startRoute(req: Request, res: Response) {
     const { campaignId, ownerId, key } = actionIds(req, res);
     res.status(201).json(await crossing.startRoute(campaignId, ownerId, key, asObject(req.body)));
+  },
+  /** Danger check (rules v2.6): the swimmer hit a danger during the river swim. */
+  async startHazard(req: Request, res: Response) {
+    const { campaignId, ownerId, key } = actionIds(req, res);
+    res.status(201).json(await hazard.startHazard(campaignId, ownerId, key));
   },
   async nextCrossing(req: Request, res: Response) {
     const { campaignId, ownerId, key } = actionIds(req, res);

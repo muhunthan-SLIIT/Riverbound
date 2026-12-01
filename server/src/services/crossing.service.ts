@@ -23,6 +23,7 @@ import {
   type CrossingAnswerResult,
   type CrossingChallengeDTO,
   type RegionId,
+  type RouteStart,
 } from '@riverbound/shared';
 import { Challenge, Content, type CampaignDoc, type ChallengeDoc, type ContentDoc } from '../models/index.ts';
 import { AppError, badRequest, conflict, notFound } from '../utils/errors.ts';
@@ -67,6 +68,13 @@ async function issueCrossing(c: CampaignDoc, session: ClientSession, now: Date, 
   });
   if (!content) throw noPuzzles();
   const contentId = content._id;
+  // A new crossing ends the swim: an unanswered danger check closes with no penalty, and the next swim
+  // gets its own danger checks (rules v2.6).
+  if (exp.hazardId) {
+    await Challenge.updateOne({ _id: exp.hazardId, status: 'open' }, { status: 'cancelled', resolvedAt: now }, { session });
+    exp.hazardId = null;
+  }
+  exp.hazardsThisLeg = 0;
 
   const [challenge] = await Challenge.create(
     [
@@ -109,13 +117,16 @@ export async function startRoute(
   key: string,
   body: Record<string, unknown>,
   clock: Clock = systemClock,
-): Promise<CrossingStart> {
+): Promise<RouteStart> {
   if (!isRegionId(body.regionId)) throw badRequest('Unknown route.');
   if (typeof body.timed !== 'boolean') throw badRequest('Choose Untimed or Timed.');
   const regionId = body.regionId;
   const timed = body.timed;
+  // swimFirst (rules v2.6): the trip starts now, but the first crossing is only issued after the river
+  // swim (POST /route/next at the wreck), so its timer never runs during the swim.
+  const swimFirst = body.swimFirst === true;
 
-  return runAction({ ownerId, key, operation: 'route.start', payload: { campaignId: campaignId.toString(), regionId, timed } }, async (session) => {
+  return runAction({ ownerId, key, operation: 'route.start', payload: { campaignId: campaignId.toString(), regionId, timed, swimFirst } }, async (session) => {
     const c = await loadOwnedCampaign(campaignId, ownerId, session);
     assertAtCampAndFree(c);
     const status = routeStatus(regionId, c.regionsCleared);
@@ -129,7 +140,12 @@ export async function startRoute(
     c.state = 'crossing';
     // The weather is fixed now, so it cannot change in the middle of the trip (it also sets the timer).
     const weather = await getRegionWeather(regionId, clock(), session);
-    c.expedition = { regionId, encounterIndex: 0, timed, medicUsed: false, log: [], weather };
+    c.expedition = { regionId, encounterIndex: 0, timed, medicUsed: false, log: [], weather, hazardsThisLeg: 0, hazardId: null };
+    if (swimFirst) {
+      c.activeChallengeId = null;
+      await c.save({ session });
+      return { challenge: null, campaign: toCampaignDTO(c) };
+    }
     const { challenge, content } = await issueCrossing(c, session, clock());
     await c.save({ session });
     return { challenge: toCrossingChallengeDTO(challenge, content), campaign: toCampaignDTO(c) };
@@ -406,6 +422,9 @@ export async function returnToCamp(campaignId: Types.ObjectId, ownerId: Types.Ob
     if (c.state !== 'crossing' && c.state !== 'failed') throw conflict('NOT_ON_EXPEDITION', 'You are already at camp.');
     if (c.activeChallengeId) {
       await Challenge.updateOne({ _id: c.activeChallengeId, status: 'open' }, { status: 'cancelled', resolvedAt: clock() }, { session });
+    }
+    if (c.expedition?.hazardId) {
+      await Challenge.updateOne({ _id: c.expedition.hazardId, status: 'open' }, { status: 'cancelled', resolvedAt: clock() }, { session });
     }
     c.state = 'at_camp';
     c.expedition = null;

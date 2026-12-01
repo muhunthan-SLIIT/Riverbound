@@ -1,4 +1,5 @@
-// One question shown to the player: a feeding maths question or a river crossing.
+// One question shown to the player: a feeding maths question, a river crossing, or a danger check
+// (rules v2.6: a Fish API picture opened when the swimmer hits a danger; no coins, can cost a heart).
 // The correct answer lives only here on the server and is never sent before the answer.
 import { Schema, model, type HydratedDocument, type Types } from 'mongoose';
 import type { FeedingQuestion, RegionId } from '@riverbound/shared';
@@ -8,7 +9,7 @@ export type ChallengeStatus = 'open' | 'correct' | 'wrong' | 'partial' | 'timeou
 export interface IChallenge {
   campaign: Types.ObjectId;
   owner: Types.ObjectId;
-  type: 'feeding' | 'crossing';
+  type: 'feeding' | 'crossing' | 'hazard';
   status: ChallengeStatus;
   // feeding
   batch: Types.ObjectId | null;
@@ -31,7 +32,7 @@ const challengeSchema = new Schema<IChallenge>(
   {
     campaign: { type: Schema.Types.ObjectId, ref: 'Campaign', required: true, index: true },
     owner: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    type: { type: String, enum: ['feeding', 'crossing'], required: true },
+    type: { type: String, enum: ['feeding', 'crossing', 'hazard'], required: true },
     status: { type: String, enum: ['open', 'correct', 'wrong', 'partial', 'timeout', 'cancelled'], default: 'open' },
     batch: { type: Schema.Types.ObjectId, ref: 'FeedingBatch', default: null },
     feeding: { type: Schema.Types.Mixed, default: null },

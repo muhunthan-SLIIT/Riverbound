@@ -53,6 +53,9 @@ export interface ICampaign {
     log: CrossingLog[];
     // Weather fixed when the trip started (live or labelled backup). null for trips started before weather existed.
     weather: RegionWeather | null;
+    // Danger checks (rules v2.6): how many in the current swim (reset at each crossing), and the open one.
+    hazardsThisLeg: number;
+    hazardId: Types.ObjectId | null;
   } | null;
   regionResults: {
     regionId: RegionId;
@@ -139,6 +142,8 @@ const campaignSchema = new Schema<ICampaign>(
           log: { type: [crossingLogSchema], default: [] },
           // Stored as a plain snapshot; it is only ever written once, by the server, at route start.
           weather: { type: Schema.Types.Mixed, default: null },
+          hazardsThisLeg: { type: Number, default: 0, min: 0 },
+          hazardId: { type: Schema.Types.ObjectId, ref: 'Challenge', default: null },
         },
         { _id: false },
       ),

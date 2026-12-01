@@ -8,6 +8,7 @@ import {
   type CampaignDTO,
   type CrossingChallengeDTO,
   type FeedingChallengeDTO,
+  type HazardDTO,
   type ShopItemDTO,
 } from '@riverbound/shared';
 import type { CampaignDoc, ChallengeDoc, ContentDoc } from '../models/index.ts';
@@ -126,5 +127,21 @@ export function toCrossingChallengeDTO(ch: ChallengeDoc, content: Pick<ContentDo
     imageUrl: `/api/challenges/${ch._id.toString()}/image`,
     hintFish: ch.hintUsed ? content.fishCount : null,
     solution: resolved && ch.status !== 'cancelled' ? { fish: content.fishCount, chests: content.chestCount } : null,
+  };
+}
+
+/** A danger check for the browser (rules v2.6). The counts are included ONLY after it is resolved. */
+export function toHazardDTO(ch: ChallengeDoc, content: Pick<ContentDoc, 'fishCount' | 'chestCount'>): HazardDTO {
+  if (ch.type !== 'hazard' || !ch.region) throw new Error('Not a danger check');
+  const status = ch.status === 'correct' || ch.status === 'wrong' || ch.status === 'timeout' || ch.status === 'cancelled' ? ch.status : 'open';
+  return {
+    id: ch._id.toString(),
+    type: 'hazard',
+    regionId: ch.region,
+    timed: ch.timed,
+    deadline: ch.deadline?.toISOString() ?? null,
+    status,
+    imageUrl: `/api/challenges/${ch._id.toString()}/image`,
+    solution: status !== 'open' && status !== 'cancelled' ? { fish: content.fishCount, chests: content.chestCount } : null,
   };
 }

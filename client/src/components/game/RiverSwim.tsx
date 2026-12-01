@@ -16,7 +16,7 @@ import { getRegion } from '@riverbound/shared';
 import { scenes } from '../../assets/art.ts';
 import { SWIM_COURSES, autoInput, createSwim, stepSwim, type SwimInput, type SwimState } from '../../game/swim/engine.ts';
 import { createSwimRenderer, type SwimLook, type SwimRenderer } from '../../game/swim/draw.ts';
-import { loadRiverTextures, loadSwimSprites } from '../../game/swim/sprites.ts';
+import { loadRiverPlate, loadRiverTextures, loadSwimSprites } from '../../game/swim/sprites.ts';
 import { prefersReducedMotion } from './NetCastAnimation.tsx';
 import '../../styles/components/river-swim.css';
 
@@ -182,6 +182,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive }: Props
       lifeJacket: regionId !== 'shallow_bend',
       sprites: loadSwimSprites(character),
       textures: loadRiverTextures(regionId),
+      plate: loadRiverPlate(regionId),
     });
     rendererRef.current = renderer;
     const state = createSwim(config, (Date.now() & 0xffff) + leg * 7919);

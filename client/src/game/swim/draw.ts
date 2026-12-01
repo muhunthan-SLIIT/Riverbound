@@ -11,15 +11,25 @@ import { VIEW_AHEAD } from './engine.ts';
  * the water (or the feet for the jump), as a fraction of one frame.
  */
 export type Sprite = { img: HTMLImageElement; frames: number; w: number; h: number; ax: number; ay: number };
-export type SwimSprites = Partial<Record<'swim' | 'jump' | 'dive' | 'boat' | 'rock' | 'log' | 'branch', Sprite>>;
+export type SwimSprites = Partial<Record<'swim' | 'jump' | 'dive' | 'boat' | 'rock' | 'log' | 'branch' | 'whirlpool', Sprite>>;
 
 export type RiverTextures = { water: HTMLImageElement; ground: HTMLImageElement; wallLeft: HTMLImageElement; wallRight: HTMLImageElement };
+
+/**
+ * "Video look" (2 Dec 2026): a painted background plate cut from the region's gameplay video (sky, banks,
+ * cliffs or the rescue dock, fading out into the water at the bottom) and a seamless water texture cut
+ * from the same video. horizon = where the water meets the land, as a fraction of the plate's height.
+ * flow = how fast the water texture streams past (1 = normal; the gorge rushes).
+ */
+export type RiverPlate = { img: HTMLImageElement; water: HTMLImageElement; horizon: number; flow: number };
 
 export type SwimLook = {
   /** Painted sprites (1 Dec 2026). Anything missing or not loaded yet is drawn in code instead. */
   sprites?: SwimSprites;
   /** Painted textures cut from the region's painting: water, bank ground and two jungle walls. */
   textures?: RiverTextures;
+  /** Background plate and water from the region's gameplay video (preferred when loaded). */
+  plate?: RiverPlate;
   backdrop: HTMLImageElement | null;
   /** Water colours, far and near. */
   waterFar: string;
@@ -74,6 +84,8 @@ export function createSwimRenderer(canvas: HTMLCanvasElement, look: SwimLook): S
   let shake = 0;
   let lastTime = 0;
   let flash = 0;
+  /** True while the video plate is drawn: the water is open from edge to edge (no channel banks). */
+  let openWater = false;
 
   const resize = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -261,8 +273,8 @@ export function createSwimRenderer(canvas: HTMLCanvasElement, look: SwimLook): S
       if (y > H) continue;
       const spread = (y - horizon) * 0.9 + 10;
       const x = cx + (hash(row) - 0.5) * spread;
-      const edgeL = W / 2 + riverEdge(-1, row * 1.5) * (focal / depth);
-      const edgeR = W / 2 + riverEdge(1, row * 1.5) * (focal / depth);
+      const edgeL = openWater ? 0 : W / 2 + riverEdge(-1, row * 1.5) * (focal / depth);
+      const edgeR = openWater ? W : W / 2 + riverEdge(1, row * 1.5) * (focal / depth);
       if (x < edgeL || x > edgeR) continue;
       const twinkle = Math.max(0, Math.sin(state.time * 6 + row * 1.7));
       const size = (1 + (y - horizon) / H * 4) * twinkle;
@@ -460,6 +472,54 @@ export function createSwimRenderer(canvas: HTMLCanvasElement, look: SwimLook): S
     ctx.globalAlpha = 1;
   }
 
+  /**
+   * Open water from the video, drawn row by row in perspective from edge to edge of the screen, so it
+   * streams towards the camera like the river in the gameplay video.
+   */
+  function drawPlateWater(state: SwimState, plate: RiverPlate) {
+    const water = tiled(plate.water);
+    const wW = plate.water.naturalWidth;
+    const wH = plate.water.naturalHeight;
+    const ppm = wW / 16; // the water picture covers 16 m across
+    const flow = state.time * 1.4 * plate.flow;
+    const step = 2;
+    for (let y = Math.ceil(horizon); y < H + step; y += step) {
+      const dy = Math.max(0.5, y - horizon);
+      const depth = (CAM_HEIGHT * focal) / dy;
+      const s = focal / depth;
+      const zw = depth - CAM_BACK + state.distance;
+      const metres = (step * CAM_HEIGHT * focal) / (dy * dy);
+      const v = mod((zw + flow) * ppm, wH);
+      const vh = Math.min(wH, Math.max(1, metres * ppm));
+      // Across the whole screen: repeat the texture as many times as this row needs.
+      const leftM = -(W / 2 + 40) / s;
+      const rightM = (W / 2 + 40) / s;
+      let m = leftM;
+      while (m < rightM) {
+        const u = mod(m * ppm, wW);
+        const spanM = Math.min(rightM - m, (wW - u) / ppm);
+        const x0 = W / 2 + m * s;
+        const x1 = W / 2 + (m + spanM) * s;
+        ctx.drawImage(water, u, v, Math.max(1, spanM * ppm), vh, x0, y, x1 - x0 + 0.6, step + 0.6);
+        m += spanM;
+      }
+    }
+  }
+
+  /** The background plate, placed so its horizon sits on the game's horizon and it covers the width. */
+  function drawPlate(plate: RiverPlate) {
+    const img = plate.img;
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    // the plate image is cut just below its horizon; its horizon row is at plate.horizon of the FULL frame
+    const fullH = iw * (9 / 16);
+    const horizonRow = plate.horizon * fullH;
+    const sc = Math.max(W / iw, (horizon + 2) / horizonRow);
+    const x = (W - iw * sc) / 2;
+    const y = horizon - horizonRow * sc;
+    ctx.drawImage(img, x, y, iw * sc, ih * sc);
+  }
+
   /** Region light and a soft vignette, so each stretch has its own mood and the edges fall away. */
   function drawGrade() {
     if (look.grade) {
@@ -568,8 +628,9 @@ export function createSwimRenderer(canvas: HTMLCanvasElement, look: SwimLook): S
   function drawRiverLines(state: SwimState, strength: number) {
     const far = VIEW_AHEAD + 10;
     const steps = 40;
-    // Foam along the banks.
+    // Foam along the banks (not on open water).
     for (const side of [-1, 1] as const) {
+      if (openWater) break;
       ctx.beginPath();
       for (let i = 0; i <= steps; i++) {
         const z = far - (far + CAM_BACK - 0.5) * (i / steps);
@@ -734,6 +795,22 @@ export function createSwimRenderer(canvas: HTMLCanvasElement, look: SwimLook): S
       const widthM = o.kind === 'rock' ? 2.0 : o.kind === 'log' ? 2.4 : 2.6;
       const heightPx = (widthM * s * sprite.h) / sprite.w;
       drawSprite(sprite, 0, p.x, p.y + (o.kind === 'log' ? bob : 0), heightPx);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    const pool = look.sprites?.whirlpool;
+    if (o.kind === 'whirlpool' && ready(pool)) {
+      // Painted whirlpool (2 Dec 2026), spinning: turned in "flat" space, so it keeps its oval shape on the water.
+      const widthPx = 2.3 * s;
+      const heightPx = (widthPx * pool.h) / pool.w;
+      const squash = pool.h / pool.w;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(1, squash);
+      ctx.rotate(-state.time * 1.6);
+      ctx.scale(1, 1 / squash);
+      ctx.drawImage(pool.img, -widthPx / 2, -heightPx / 2, widthPx, heightPx);
+      ctx.restore();
       ctx.globalAlpha = 1;
       return;
     }
@@ -1222,10 +1299,24 @@ export function createSwimRenderer(canvas: HTMLCanvasElement, look: SwimLook): S
     ctx.scale(1.04, 1.04);
     ctx.translate(-W / 2, -H + bobCam);
     ctx.clearRect(-50, -50, W + 100, H + 100);
-    drawSky();
+    const plate = look.plate;
+    openWater = !!plate && loaded(plate.img) && loaded(plate.water);
+    if (plate && openWater) {
+      // Video look: open water streaming in, the region's painted horizon on top (it fades into the water).
+      horizon = H * plate.horizon;
+      drawPlateWater(state, plate);
+      drawGlitter(state);
+      drawRiverLines(state, plate.flow > 1.2 ? 0.7 : 0.35);
+      drawPlate(plate);
+      if (look.fog > 0.3) drawDepthHaze();
+    }
+    if (!openWater) horizon = H * 0.36;
+    if (!openWater) drawSky();
     const tex = look.textures;
-    const painted = tex ? drawTexturedGround(state, tex) : false;
-    if (painted && tex) {
+    const painted = !openWater && tex ? drawTexturedGround(state, tex) : false;
+    if (openWater) {
+      // nothing more: the plate already has the banks
+    } else if (painted && tex) {
       drawReflections(state, tex);
       drawGlitter(state);
       drawJungleWalls(state, tex);
@@ -1235,11 +1326,11 @@ export function createSwimRenderer(canvas: HTMLCanvasElement, look: SwimLook): S
       drawBanksAndWater(state);
       drawFog();
     }
-    drawLandmarks(state, config);
+    if (!openWater) drawLandmarks(state, config);
     drawWreck(state, config);
     const ahead = state.obstacles.filter((o) => o.at - state.distance >= -0.2).sort((a, b) => b.at - a.at);
     const behind = state.obstacles.filter((o) => o.at - state.distance < -0.2).sort((a, b) => b.at - a.at);
-    if (!painted) drawBankDetails(state);
+    if (!painted && !openWater) drawBankDetails(state);
     for (const o of ahead) drawObstacle(o, state);
     drawSwimmer(state);
     for (const o of behind) drawObstacle(o, state);

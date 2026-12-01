@@ -1,10 +1,10 @@
 // Painted sprites for the river swim (1 Dec 2026), made from the game's character art.
 // Each entry says how the sheet is laid out: number of frames side by side, one frame's size in pixels,
 // and the anchor point (ax, ay) that sits on the water line (for the jump: under the boots).
-// The pictures themselves come from art.ts. Crocodile, whirlpool and wreck are still drawn in code.
+// The pictures themselves come from art.ts. Crocodile and wreck are still drawn in code.
 import type { CharacterId, RegionId } from '@riverbound/shared';
-import { riverArt, swimArt } from '../../assets/art.ts';
-import type { RiverTextures, Sprite, SwimSprites } from './draw.ts';
+import { riverArt, riverPlates, swimArt } from '../../assets/art.ts';
+import type { RiverPlate, RiverTextures, Sprite, SwimSprites } from './draw.ts';
 
 type Layout = Omit<Sprite, 'img'>;
 
@@ -20,6 +20,7 @@ const LAYOUT = {
   rock: { frames: 1, w: 560, h: 296, ax: 0.5, ay: 0.784 },
   log: { frames: 1, w: 640, h: 163, ax: 0.5, ay: 0.798 },
   branch: { frames: 1, w: 640, h: 242, ax: 0.5, ay: 0.97 },
+  whirlpool: { frames: 1, w: 640, h: 308, ax: 0.5, ay: 0.5 },
 } as const satisfies Record<keyof typeof swimArt, Layout>;
 
 function load(key: keyof typeof swimArt): Sprite {
@@ -42,6 +43,12 @@ export function loadRiverTextures(regionId: RegionId): RiverTextures {
   return { water: image(t.water), ground: image(t.ground), wallLeft: image(t.wallLeft), wallRight: image(t.wallRight) };
 }
 
+/** The background plate and water from the region's gameplay video (2 Dec 2026). */
+export function loadRiverPlate(regionId: RegionId): RiverPlate {
+  const p = riverPlates[regionId];
+  return { img: image(p.plate), water: image(p.water), horizon: p.horizon, flow: p.flow };
+}
+
 /** Starts loading the sprites for this explorer. Until a picture has loaded, the code drawing is used. */
 export function loadSwimSprites(character: CharacterId): SwimSprites {
   const alex = character === 'female';
@@ -53,5 +60,6 @@ export function loadSwimSprites(character: CharacterId): SwimSprites {
     rock: load('rock'),
     log: load('log'),
     branch: load('branch'),
+    whirlpool: load('whirlpool'),
   };
 }

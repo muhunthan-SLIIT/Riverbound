@@ -34,6 +34,7 @@ import boatFinn from './images/swim/finn-boat.webp';
 import swimRock from './images/swim/rock.webp';
 import swimLog from './images/swim/log.webp';
 import swimBranch from './images/swim/branch.webp';
+import swimWhirlpool from './images/swim/whirlpool.webp';
 import waterShallow from './images/river/water-shallow.webp';
 import groundShallow from './images/river/ground-shallow.webp';
 import wallShallowL from './images/river/wall-shallow-l.webp';
@@ -50,6 +51,14 @@ import waterFinal from './images/river/water-final.webp';
 import groundFinal from './images/river/ground-final.webp';
 import wallFinalL from './images/river/wall-final-l.webp';
 import wallFinalR from './images/river/wall-final-r.webp';
+import plateShallow from './images/river-video/plate-shallow.webp';
+import plateMarsh from './images/river-video/plate-marsh.webp';
+import plateGorge from './images/river-video/plate-gorge.webp';
+import plateFinal from './images/river-video/plate-final.webp';
+import videoWaterShallow from './images/river-video/water-shallow.webp';
+import videoWaterMarsh from './images/river-video/water-marsh.webp';
+import videoWaterGorge from './images/river-video/water-gorge.webp';
+import videoWaterFinal from './images/river-video/water-final.webp';
 import alexWalk from './images/walkers/alex-walk.webp';
 import finnWalk from './images/walkers/finn-walk.webp';
 
@@ -89,7 +98,7 @@ export const walkers = {
 
 /**
  * River swim sprites (1 Dec 2026), transparent: swim strokes (2 frames), jump, dive, the crew's boat
- * (Alex's boat has 2 rowing frames) and three obstacles. Layouts are in game/swim/sprites.ts.
+ * (Alex's boat has 2 rowing frames) and four obstacles (rock, log, branch, whirlpool). Layouts are in game/swim/sprites.ts.
  */
 export const swimArt = {
   alexSwim: swimAlex,
@@ -103,6 +112,7 @@ export const swimArt = {
   rock: swimRock,
   log: swimLog,
   branch: swimBranch,
+  whirlpool: swimWhirlpool,
 } as const;
 
 /**
@@ -114,6 +124,18 @@ export const riverArt = {
   reed_marsh: { water: waterMarsh, ground: groundMarsh, wallLeft: wallMarshL, wallRight: wallMarshR },
   rapid_gorge: { water: waterGorge, ground: groundGorge, wallLeft: wallGorgeL, wallRight: wallGorgeR },
   final_crossing: { water: waterFinal, ground: groundFinal, wallLeft: wallFinalL, wallRight: wallFinalR },
+} as const;
+
+/**
+ * River swim "video look" (2 Dec 2026), cut from the gameplay videos made for each stage: a background
+ * plate (1280 wide, the top of a 1280 x 720 frame, fading out into the water) and seamless water
+ * (512 x 256). horizon = where the water starts in the full frame; flow = how fast the water streams.
+ */
+export const riverPlates = {
+  shallow_bend: { plate: plateShallow, water: videoWaterShallow, horizon: 0.4, flow: 1 },
+  reed_marsh: { plate: plateMarsh, water: videoWaterMarsh, horizon: 0.45, flow: 0.8 },
+  rapid_gorge: { plate: plateGorge, water: videoWaterGorge, horizon: 0.47, flow: 2.2 },
+  final_crossing: { plate: plateFinal, water: videoWaterFinal, horizon: 0.415, flow: 1 },
 } as const;
 
 export const items = {

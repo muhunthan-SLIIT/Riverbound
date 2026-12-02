@@ -10,7 +10,7 @@
 // the net. "Catch" plays that explorer's videos: cast the net, hold it in the water, lift it. The request
 // is sent at the start of the cast; the lift WITH fish plays only once the server has confirmed the catch,
 // and the empty lift plays if it failed. With reduced motion the catch is shown instantly instead.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATCH_MAX, CATCH_MIN, FEED_MIN_UNFED, type CampaignDTO } from '@riverbound/shared';
 import { GameLayout } from '../components/game/GameLayout.tsx';
@@ -42,6 +42,15 @@ function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
   const [state, setState] = useState<CatchState>({ kind: 'idle' });
   const [phase, setPhase] = useState<NetPhase>('idle');
   const clips = useRef<FishingClipsHandle>(null);
+  // Video preload progress (XMLHttpRequest progress events, in 5% steps so the page does not redraw too often).
+  const [loadPct, setLoadPct] = useState<number | null>(null);
+  const onLoadProgress = useCallback((fraction: number | null) => {
+    setLoadPct((prev) => {
+      if (fraction === null) return null;
+      const pct = Math.floor((fraction * 100) / 5) * 5;
+      return pct === prev ? prev : pct;
+    });
+  }, []);
   const actionKey = useRef(newActionKey());
   const catchCount = useRef(0);
   const timers = useRef<number[]>([]);
@@ -112,7 +121,7 @@ function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
 
   return (
     <main className="fishing__main">
-      <FishingClips ref={clips} character={c.character} />
+      <FishingClips ref={clips} character={c.character} onLoadProgress={onLoadProgress} />
       <p className="eyebrow fishing__eyebrow">The dock</p>
       <h1 className="fishing__title">A little patience. A fresh start.</h1>
 
@@ -139,6 +148,12 @@ function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
 
       <div className="fishing__action">
         <p className="fishing__hint">Catch directly. The river keeps count for you.</p>
+        {loadPct !== null && loadPct < 100 && (
+          <div className="fishing__loading">
+            <span aria-hidden="true">Getting the net ready… {loadPct}%</span>
+            <progress max={100} value={loadPct} aria-label="Loading the fishing animation" />
+          </div>
+        )}
 
         <div className="panel fishing__status" role="status" aria-live="polite">
           {state.kind === 'caught' && phase === 'idle' && (

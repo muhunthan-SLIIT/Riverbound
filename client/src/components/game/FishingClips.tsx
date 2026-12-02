@@ -8,9 +8,16 @@
 // clip starts and ends on the same pose as the painting, so switching between painting and video
 // cannot be seen:
 //   painting (ready) -> cast -> [holds on the last frame: net in the water] -> lift / liftEmpty -> painting
-import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
+//
+// Preloading (3 Dec 2026): the explorer's three clips are first downloaded with XMLHttpRequest progress
+// events (services/preload.ts) and played from memory, so the first cast never stutters. The page shows
+// the progress (onLoadProgress). If the download fails, the clips simply stream from the server instead.
+// With reduced motion nothing is downloaded: the clips are never played.
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CharacterId } from '@riverbound/shared';
 import { fishingClips } from '../../assets/art.ts';
+import { preloadWithProgress } from '../../services/preload.ts';
+import { prefersReducedMotion } from './NetCastAnimation.tsx';
 
 export type FishingClip = 'cast' | 'lift' | 'liftEmpty';
 
@@ -25,10 +32,50 @@ export type FishingClipsHandle = {
 const PLAYBACK_RATE = 1.5;
 const CLIPS: FishingClip[] = ['cast', 'lift', 'liftEmpty'];
 
-export const FishingClips = forwardRef<FishingClipsHandle, { character: CharacterId }>(function FishingClips({ character }, ref) {
+type Props = {
+  character: CharacterId;
+  /** Download progress 0..1 while the clips preload; null when there is nothing (more) to show. */
+  onLoadProgress?: (fraction: number | null) => void;
+};
+
+export const FishingClips = forwardRef<FishingClipsHandle, Props>(function FishingClips({ character, onLoadProgress }, ref) {
   const videos = useRef<Partial<Record<FishingClip, HTMLVideoElement | null>>>({});
   const [shown, setShown] = useState<FishingClip | null>(null);
-  const src = fishingClips[character];
+  const [src, setSrc] = useState<Record<FishingClip, string> | null>(null);
+  const progressRef = useRef(onLoadProgress);
+  progressRef.current = onLoadProgress;
+
+  useEffect(() => {
+    const direct = fishingClips[character];
+    if (prefersReducedMotion()) {
+      setSrc(direct);
+      progressRef.current?.(null);
+      return;
+    }
+    const controller = new AbortController();
+    let blobUrls: string[] = [];
+    preloadWithProgress(
+      CLIPS.map((clip) => direct[clip]),
+      (fraction) => progressRef.current?.(fraction),
+      controller.signal,
+    )
+      .then((urls) => {
+        blobUrls = urls;
+        if (controller.signal.aborted) return;
+        setSrc({ cast: urls[0] ?? direct.cast, lift: urls[1] ?? direct.lift, liftEmpty: urls[2] ?? direct.liftEmpty });
+        progressRef.current?.(null);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setSrc(direct); // preloading failed: stream the clips from the server instead
+        progressRef.current?.(null);
+      });
+    return () => {
+      controller.abort();
+      blobUrls.forEach((url) => URL.revokeObjectURL(url)); // free the memory when leaving the page
+      setSrc(null);
+    };
+  }, [character]);
 
   const play = useCallback((clip: FishingClip) => {
     const video = videos.current[clip];
@@ -62,7 +109,8 @@ export const FishingClips = forwardRef<FishingClipsHandle, { character: Characte
 
   return (
     <div className="fishclip" aria-hidden="true">
-      {CLIPS.map((clip) => (
+      {src &&
+        CLIPS.map((clip) => (
         <video
           key={`${character}-${clip}`}
           ref={(el) => {

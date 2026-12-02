@@ -12,12 +12,12 @@
 // On touch screens: swipe, or use the buttons at the bottom.
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { CampaignDTO, CharacterId, HazardDTO, RegionId, WeatherKind } from '@riverbound/shared';
-import { HAZARD_CHECKS_PER_SWIM, MAX_HEARTS, getRegion } from '@riverbound/shared';
+import { MAX_HEARTS, getRegion } from '@riverbound/shared';
 import { scenes } from '../../assets/art.ts';
 import { SWIM_COURSES, autoInput, createSwim, stepSwim, type SwimInput, type SwimState } from '../../game/swim/engine.ts';
 import { createSwimRenderer, type SwimLook, type SwimRenderer } from '../../game/swim/draw.ts';
 import { loadRiverPlate, loadRiverTextures, loadSwimSprites } from '../../game/swim/sprites.ts';
-import { ApiError, newActionKey } from '../../services/apiClient.ts';
+import { newActionKey } from '../../services/apiClient.ts';
 import { crossingApi } from '../../services/gameApi.ts';
 import { DangerCheck } from './DangerCheck.tsx';
 import { prefersReducedMotion } from './NetCastAnimation.tsx';
@@ -138,10 +138,9 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
   // The page's callback can change on every render; the frame loop must not restart because of it.
   const onArriveRef = useRef(onArrive);
   onArriveRef.current = onArrive;
-  // Danger checks: the latest callbacks, how many are left on this swim, and the open one.
+  // Danger checks: the latest callbacks and the open one. Every hit opens a check (rules v2.7).
   const dangerRef = useRef(danger);
   dangerRef.current = danger;
-  const checksLeftRef = useRef(HAZARD_CHECKS_PER_SWIM);
   const [hazard, setHazard] = useState<{ hazard: HazardDTO; danger: string } | null>(null);
   const [hazardLoading, setHazardLoading] = useState<string | null>(null);
 
@@ -189,8 +188,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
   const openHazard = useCallback(
     (kind: keyof typeof DANGER_NAMES) => {
       const d = dangerRef.current;
-      if (!d || checksLeftRef.current <= 0 || phaseRef.current !== 'swim') return;
-      checksLeftRef.current -= 1;
+      if (!d || phaseRef.current !== 'swim') return;
       setPhase('hazard');
       setHazardLoading(DANGER_NAMES[kind]);
       crossingApi
@@ -200,8 +198,8 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
           setHazard({ hazard: res.hazard, danger: DANGER_NAMES[kind] });
         })
         .catch((err: unknown) => {
-          // No check this time (limit reached, no pictures ready, connection): the hit only slows you down.
-          if (err instanceof ApiError && err.code === 'HAZARD_LIMIT') checksLeftRef.current = 0;
+          // No check this time (no pictures ready, connection lost): this hit only slows you down,
+          // and the next hit asks again.
           if (phaseRef.current === 'hazard') setPhase('swim');
         })
         .finally(() => setHazardLoading(null));

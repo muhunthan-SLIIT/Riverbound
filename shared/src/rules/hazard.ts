@@ -3,9 +3,8 @@
 //   both counts right -> you escape, nothing lost
 //   anything else     -> you lose 1 heart (0 hearts = the expedition ends, back to camp)
 // A danger check never pays coins or points, so hitting dangers on purpose cannot earn anything.
-// At most HAZARD_CHECKS_PER_SWIM per swim between crossings; the server counts them.
-
-export const HAZARD_CHECKS_PER_SWIM = 2;
+// v2.7 (2 Dec 2026): EVERY hit opens a danger check (the old limit of 2 per swim is gone). The swim
+// engine gives a short safe moment after each hit, so one obstacle never counts twice.
 
 export type HazardCategory = 'escaped' | 'caught' | 'timeout';
 

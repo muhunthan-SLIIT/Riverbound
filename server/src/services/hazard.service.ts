@@ -3,12 +3,11 @@
 //   both counts right -> escape, nothing lost
 //   anything else     -> 1 heart lost; at 0 hearts the expedition ends (coins, fish, gear, crew are kept)
 // Never pays coins or points: the browser reports the hit, and a hit can only ever cost the player,
-// so reporting extra hits earns nothing. At most HAZARD_CHECKS_PER_SWIM per swim; the count resets
-// when the next crossing is issued. The open check is kept on the expedition (expedition.hazardId),
+// so reporting extra hits earns nothing. Every hit opens a check (v2.7); hazardsThisLeg only counts
+// them for the record and resets when the next crossing is issued. The open check is kept on the expedition (expedition.hazardId),
 // not as the campaign's active crossing, so the crossing pages are not disturbed.
 import type { ClientSession, Types } from 'mongoose';
 import {
-  HAZARD_CHECKS_PER_SWIM,
   getRegion,
   parseCrossingAnswer,
   resolveHazard,
@@ -59,7 +58,6 @@ export async function startHazard(campaignId: Types.ObjectId, ownerId: Types.Obj
       const active = await Challenge.findById(c.activeChallengeId).select('status').session(session);
       if (active?.status === 'open') throw conflict('CROSSING_OPEN', 'Finish the open crossing first.');
     }
-    if ((exp.hazardsThisLeg ?? 0) >= HAZARD_CHECKS_PER_SWIM) throw conflict('HAZARD_LIMIT', 'No more danger checks on this stretch.');
 
     const region = getRegion(exp.regionId);
     const content = await claimPuzzle({ campaignId: c._id, use: 'crossing', fishMax: region.fishMax, chestMax: region.chestMax, session });

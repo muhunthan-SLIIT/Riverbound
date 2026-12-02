@@ -1,7 +1,7 @@
 // Core numbers of the Riverbound game rules (version 2.2).
 // The server is the only place that applies these rules; the client only displays them.
 
-export const RULES_VERSION = '2.6'; // 2.3: fishing tools removed; 2.4: random 1-4 catch; 2.5: feeding uses Fish API puzzles; 2.6: danger checks in the river swim
+export const RULES_VERSION = '2.7'; // 2.3: fishing tools removed; 2.4: random 1-4 catch; 2.5: feeding uses Fish API puzzles; 2.6: danger checks in the river swim; 2.7: a danger check on every hit
 
 export const MAX_HEARTS = 3;
 // Feeding (rules v2.5, 15 Nov 2026): you need at least 12 unfed fish to start feeding.

@@ -1,7 +1,7 @@
 // Unit tests for the shared game rules. Run with: npm test (or node --test shared/test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HAZARD_CHECKS_PER_SWIM, resolveHazard } from '../src/rules/hazard.ts';
+import { resolveHazard } from '../src/rules/hazard.ts';
 import {
   FEEDING_TYPES,
   TYPES_BY_DIFFICULTY,
@@ -320,5 +320,4 @@ test('danger check: both counts right escapes with no loss; anything else costs 
   assert.deepEqual(resolveHazard({ ...base, fishAnswer: 8, chestAnswer: 4, heartsBefore: 3, expired: true }), { category: 'timeout', heartsAfter: 2, failed: false });
   // the outcome has no coins or points at all
   assert.equal('coins' in resolveHazard({ ...base, fishAnswer: 8, chestAnswer: 4, heartsBefore: 3 }), false);
-  assert.equal(HAZARD_CHECKS_PER_SWIM, 2);
 });

@@ -139,3 +139,78 @@
     bottom: var(--space-4);
   }
 }
+
+/* ---------- Heart panels (3 Dec 2026): how hearts break, how to get them back ---------- */
+.story__visual {
+  margin-top: var(--space-4);
+}
+.story__hearts {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 34px;
+  line-height: 1;
+}
+.story__heart {
+  color: var(--color-coral);
+}
+/* The last heart cracks and fades, again and again. */
+.story__heart--broken {
+  animation: story-heart-break 2.4s ease-in-out infinite;
+}
+@keyframes story-heart-break {
+  0%, 35% { color: var(--color-coral); transform: none; opacity: 1; }
+  45% { transform: rotate(-12deg) scale(1.15); }
+  55% { transform: rotate(10deg) scale(0.9); }
+  70%, 100% { color: var(--color-muted); transform: translateY(6px) rotate(18deg); opacity: 0.35; }
+}
+.story__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.story__chips li {
+  padding: 6px 12px;
+  border: 1px solid rgb(229 107 101 / 55%);
+  border-radius: 999px;
+  color: var(--color-paper);
+  font-size: 15px;
+}
+.story__heal {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.story__heal-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: clamp(16px, 1.3vw, 19px);
+}
+.story__heal-step strong {
+  color: var(--color-gold);
+}
+.story__heal-total {
+  color: var(--color-mist);
+}
+/* Each heart glows back in turn, like the campfire bringing it back. */
+.story__heart--back {
+  font-size: 26px;
+  animation: story-heart-back 1.8s ease-out infinite alternate;
+}
+@keyframes story-heart-back {
+  from { color: var(--color-muted); opacity: 0.35; transform: scale(0.85); }
+  to { color: var(--color-coral); opacity: 1; transform: scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story__heart--broken, .story__heart--back { animation: none; }
+}
+:root[data-reduced-motion] .story__heart--broken,
+:root[data-reduced-motion] .story__heart--back {
+  animation: none;
+}

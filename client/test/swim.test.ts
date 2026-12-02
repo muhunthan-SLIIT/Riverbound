@@ -3,6 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { SWIM_COURSES, autoInput, clears, createSwim, stepSwim, type SwimConfig, type SwimState } from '../src/game/swim/engine.ts';
+import { Branch, Crocodile, Log, RiverHazard, Rock, Whirlpool, hazardFor } from '../src/game/swim/hazards.ts';
 
 const DT = 1 / 60;
 
@@ -112,5 +113,36 @@ describe('river swim', () => {
     assert.equal(state.lane, 0);
     for (let i = 0; i < 5; i++) stepSwim(state, config, DT, { right: true });
     assert.equal(state.lane, 2);
+  });
+});
+
+// Polymorphism (3 Dec 2026): every danger answers the same message, clears(move), in its own way.
+describe('river dangers (polymorphism)', () => {
+  it('each kind of danger is a RiverHazard with its own name', () => {
+    for (const kind of ['rock', 'log', 'branch', 'croc', 'whirlpool'] as const) {
+      const hazard = hazardFor(kind);
+      assert.ok(hazard instanceof RiverHazard);
+      assert.equal(hazard.kind, kind);
+    }
+    assert.ok(hazardFor('croc') instanceof Crocodile);
+    assert.equal(hazardFor('croc').name, 'a crocodile');
+  });
+
+  it('the same message gets a different answer from each danger', () => {
+    assert.equal(new Log().clears('jump'), true);
+    assert.equal(new Log().clears('dive'), false);
+    assert.equal(new Branch().clears('dive'), true);
+    assert.equal(new Branch().clears('jump'), false);
+    for (const hazard of [new Rock(), new Crocodile(), new Whirlpool()]) {
+      assert.equal(hazard.clears('jump'), false);
+      assert.equal(hazard.clears('dive'), false);
+      assert.equal(hazard.laneChangeOnly, true); // only changing lane avoids these
+    }
+  });
+
+  it('the engine asks the danger object instead of checking the kind itself', () => {
+    assert.equal(clears('log', 'jump'), true);
+    assert.equal(clears('branch', 'dive'), true);
+    assert.equal(clears('rock', 'jump'), false);
   });
 });

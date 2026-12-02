@@ -13,6 +13,8 @@
 // Spawns are seeded, so the same seed always gives the same river (and tests are repeatable), and every
 // row of obstacles always leaves a way through.
 
+import { hazardFor } from './hazards.ts';
+
 export type Lane = 0 | 1 | 2;
 export type ObstacleKind = 'rock' | 'log' | 'branch' | 'croc' | 'whirlpool';
 export type SwimMove = 'swim' | 'jump' | 'dive';
@@ -150,8 +152,9 @@ function spawnAhead(state: SwimState, config: SwimConfig): void {
 }
 
 /** True if this move gets the explorer safely past this kind of obstacle without changing lane. */
+/** Does this move get the swimmer past a danger of this kind? Each danger class decides (hazards.ts). */
 export function clears(kind: ObstacleKind, move: SwimMove): boolean {
-  return (kind === 'log' && move === 'jump') || (kind === 'branch' && move === 'dive');
+  return hazardFor(kind).clears(move);
 }
 
 /**

@@ -14,7 +14,8 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import type { CampaignDTO, CharacterId, HazardDTO, RegionId, WeatherKind } from '@riverbound/shared';
 import { MAX_HEARTS, getRegion } from '@riverbound/shared';
 import { scenes } from '../../assets/art.ts';
-import { SWIM_COURSES, autoInput, createSwim, stepSwim, type SwimInput, type SwimState } from '../../game/swim/engine.ts';
+import { SWIM_COURSES, autoInput, createSwim, stepSwim, type ObstacleKind, type SwimInput, type SwimState } from '../../game/swim/engine.ts';
+import { hazardFor } from '../../game/swim/hazards.ts';
 import { createSwimRenderer, type SwimLook, type SwimRenderer } from '../../game/swim/draw.ts';
 import { loadRiverPlate, loadRiverTextures, loadSwimSprites } from '../../game/swim/sprites.ts';
 import { newActionKey } from '../../services/apiClient.ts';
@@ -48,7 +49,7 @@ export type DangerChecks = {
 
 type Phase = 'ready' | 'swim' | 'paused' | 'arrived' | 'hazard';
 
-const DANGER_NAMES = { rock: 'a rock', log: 'a log', branch: 'a branch', croc: 'a crocodile', whirlpool: 'a whirlpool' } as const;
+
 
 const CALM_KEY = 'riverbound.calmSwim';
 /** The finish card waits for the player, but moves on by itself after this long. */
@@ -186,16 +187,17 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
 
   /** The swimmer hit a danger: pause and ask the server for a danger check (Fish API picture). */
   const openHazard = useCallback(
-    (kind: keyof typeof DANGER_NAMES) => {
+    (kind: ObstacleKind) => {
+      const danger = hazardFor(kind).name; // e.g. "a crocodile": each danger class names itself
       const d = dangerRef.current;
       if (!d || phaseRef.current !== 'swim') return;
       setPhase('hazard');
-      setHazardLoading(DANGER_NAMES[kind]);
+      setHazardLoading(danger);
       crossingApi
         .startHazard(d.campaignId, newActionKey())
         .then((res) => {
           d.onCampaign(res.campaign);
-          setHazard({ hazard: res.hazard, danger: DANGER_NAMES[kind] });
+          setHazard({ hazard: res.hazard, danger });
         })
         .catch((err: unknown) => {
           // No check this time (no pictures ready, connection lost): this hit only slows you down,

@@ -4,17 +4,23 @@
 //   - The question uses F fish and the puzzle's chest count as food chests; the server picks the
 //     pellet numbers so the answer is a whole number. The puzzle picture is shown with the question.
 //   - Correct: F fed fish + 5 coins (once). Wrong: worked steps, then a new question for the same batch.
+//   - Rules v2.9 (3 Dec 2026): a wrong answer costs 1 heart, like a wrong crossing or danger check.
+//     Feeding needs at least 1 heart; starting it ends a campfire rest (the hearts earned are kept).
+//     If a wrong answer takes the last heart, the batch is cancelled and its fish go back to the pen.
 //
 // Fish never disappear or duplicate (F = batch.fishCount):
 //   start   : unfedAvailable -F, unfedReserved +F
 //   correct : unfedReserved  -F, fedAvailable  +F, coins +5 (once)
 //   cancel  : unfedReserved  -F, unfedAvailable +F
-//   wrong   : nothing moves; a fresh question can be requested
+//   wrong   : nothing moves (1 heart lost); a fresh question can be requested
+//   last heart lost: as cancel
 import type { ClientSession, Types } from 'mongoose';
 import {
   FEED_BONUS_COINS,
   FEED_MIN_UNFED,
   FEED_PUZZLE_FISH_MAX,
+  FEEDING_WRONG_HEART_COST,
+  MIN_HEARTS_TO_FEED,
   correctAnswer,
   createRng,
   feedingDifficultyFor,
@@ -32,6 +38,7 @@ import { runAction } from './action.service.ts';
 import { assertAtCampAndFree, loadOwnedCampaign } from './campaign.service.ts';
 import { claimPuzzle } from './content.service.ts';
 import { toCampaignDTO, toFeedingChallengeDTO } from './dto.ts';
+import { settleRest } from './camp.service.ts';
 
 type FeedingResult = { batchId: string; challenge: FeedingChallengeDTO; campaign: CampaignDTO };
 
@@ -78,6 +85,8 @@ export async function startFeeding(campaignId: Types.ObjectId, ownerId: Types.Ob
     const c = await loadOwnedCampaign(campaignId, ownerId, session);
     if (c.state === 'feeding') throw conflict('BATCH_ACTIVE', 'You already have a feeding batch. Resume it instead.');
     assertAtCampAndFree(c);
+    settleRest(c, new Date()); // standing up from the campfire to feed: keep the hearts earned so far
+    if (c.hearts < MIN_HEARTS_TO_FEED) throw conflict('NO_HEARTS', 'You have no hearts left. Rest at the campfire before feeding.');
     const missing = FEED_MIN_UNFED - c.inventory.unfedAvailable;
     if (missing > 0) {
       throw conflict('NOT_ENOUGH_FISH', `You need ${FEED_MIN_UNFED} unfed fish to start feeding. Catch ${missing} more first.`);
@@ -117,6 +126,9 @@ export async function getChallenge(challengeId: Types.ObjectId, ownerId: Types.O
 export type FeedingAnswerResult = {
   result: 'correct' | 'wrong';
   coinsAwarded: number;
+  heartsLost: number;
+  /** The wrong answer took the last heart: the batch was cancelled and its fish returned to the pen. */
+  outOfHearts: boolean;
   correctAnswer: FeedingAnswer;
   workedSolution: string[] | null;
   challenge: FeedingChallengeDTO;
@@ -149,6 +161,23 @@ export async function answerFeeding(challengeId: Types.ObjectId, ownerId: Types.
     c.stats.feedingAnswers += 1;
 
     let coinsAwarded = 0;
+    let heartsLost = 0;
+    let outOfHearts = false;
+    if (!right) {
+      heartsLost = Math.min(FEEDING_WRONG_HEART_COST, c.hearts);
+      c.hearts -= heartsLost;
+      if (c.hearts < MIN_HEARTS_TO_FEED) {
+        // Out of hearts: close the batch like a cancel (fish back to the pen, no reward). Rest, then try again.
+        outOfHearts = true;
+        batch.status = 'cancelled';
+        batch.activeChallengeId = null;
+        c.inventory.unfedReserved -= batch.fishCount;
+        c.inventory.unfedAvailable += batch.fishCount;
+        c.state = 'at_camp';
+        c.activeFeedingBatchId = null;
+        c.activeChallengeId = null;
+      }
+    }
     if (right) {
       c.stats.feedingCorrect += 1;
       c.inventory.unfedReserved -= batch.fishCount;
@@ -172,6 +201,8 @@ export async function answerFeeding(challengeId: Types.ObjectId, ownerId: Types.
     return {
       result: right ? 'correct' : 'wrong',
       coinsAwarded,
+      heartsLost,
+      outOfHearts,
       correctAnswer: correctAnswer(challenge.feeding),
       workedSolution: right ? null : toFeedingChallengeDTO(challenge).workedSolution,
       challenge: toFeedingChallengeDTO(challenge),
@@ -186,6 +217,7 @@ export async function retryFeeding(batchId: Types.ObjectId, ownerId: Types.Objec
     const batch = await loadOwnedBatch(batchId, ownerId, session);
     if (batch.status !== 'reserved') throw conflict('BATCH_CLOSED', 'This feeding batch is no longer active.');
     const c = await loadOwnedCampaign(batch.campaign, ownerId, session);
+    if (c.hearts < MIN_HEARTS_TO_FEED) throw conflict('NO_HEARTS', 'You have no hearts left. Rest at the campfire before feeding.');
 
     const current = batch.activeChallengeId ? await Challenge.findById(batch.activeChallengeId).session(session) : null;
     // If the current question is still open, just give it back (refresh/resume case).

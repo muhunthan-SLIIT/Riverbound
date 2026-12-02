@@ -10,6 +10,10 @@ import { MAX_HEARTS } from './constants.ts';
 export const REST_HEART_MINUTES = [2, 3, 5] as const;
 /** A trip down the river needs at least this many hearts. */
 export const MIN_HEARTS_TO_LEAVE = 1;
+/** Rules v2.9: a wrong feeding answer costs this many hearts (like a wrong crossing or danger check). */
+export const FEEDING_WRONG_HEART_COST = 1;
+/** Feeding needs at least this many hearts to start or to try again. */
+export const MIN_HEARTS_TO_FEED = 1;
 
 const MINUTE_MS = 60_000;
 /** Elapsed time (ms) at which the 1st, 2nd and 3rd heart arrive: 2, 5 and 10 minutes. */

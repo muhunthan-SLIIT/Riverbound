@@ -5,7 +5,7 @@
 // If a batch already exists, the player resumes it instead of starting another.
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FEED_MIN_UNFED, type CampaignDTO } from '@riverbound/shared';
+import { FEED_MIN_UNFED, MIN_HEARTS_TO_FEED, restProgress, type CampaignDTO } from '@riverbound/shared';
 import { GameLayout } from '../components/game/GameLayout.tsx';
 import { SpriteIcon } from '../components/SpriteIcon.tsx';
 import { ApiError, newActionKey } from '../services/apiClient.ts';
@@ -36,6 +36,9 @@ function FishPenContent({ campaign: c }: { campaign: CampaignDTO }) {
   const missing = Math.max(0, FEED_MIN_UNFED - inv.unfedAvailable);
   const shownFish = batchId ? inv.unfedReserved : Math.min(inv.unfedAvailable, FEED_MIN_UNFED);
   const busyElsewhere = !batchId && (c.state !== 'at_camp' || c.activeChallengeId !== null);
+  // Rules v2.9: feeding can cost hearts, so it needs at least one (a campfire rest in progress counts).
+  const heartsNow = c.rest ? restProgress(c.rest.heartsAtStart, c.rest.elapsedMs).hearts : c.hearts;
+  const noHearts = !batchId && heartsNow < MIN_HEARTS_TO_FEED;
 
   const start = async () => {
     if (pending || !enough) return;
@@ -121,6 +124,11 @@ function FishPenContent({ campaign: c }: { campaign: CampaignDTO }) {
             Finish your river crossing first.
           </p>
         )}
+        {noHearts && !busyElsewhere && (
+          <p className="form-alert" role="alert">
+            You have no hearts left, and a wrong answer costs a heart. <Link to={paths.camp(c.id)} state={{ rest: true }}>Rest at the campfire</Link> first.
+          </p>
+        )}
 
         <div className="pen__actions">
           {batchId ? (
@@ -132,7 +140,7 @@ function FishPenContent({ campaign: c }: { campaign: CampaignDTO }) {
               type="button"
               className="btn btn-primary pen__start"
               onClick={() => void start()}
-              disabled={!enough || pending || busyElsewhere}
+              disabled={!enough || pending || busyElsewhere || noHearts}
               aria-busy={pending}
               aria-describedby={enough ? undefined : 'pen-missing'}
             >

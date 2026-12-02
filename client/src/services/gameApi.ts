@@ -68,6 +68,10 @@ export const campApi = {
 export type FeedingAnswerResponse = {
   result: 'correct' | 'wrong';
   coinsAwarded: number;
+  /** Rules v2.9: a wrong answer costs a heart. */
+  heartsLost: number;
+  /** The last heart was lost: the batch was cancelled and its fish are back in the pen. */
+  outOfHearts: boolean;
   correctAnswer: FeedingAnswer;
   workedSolution: string[] | null;
   challenge: FeedingChallengeDTO;

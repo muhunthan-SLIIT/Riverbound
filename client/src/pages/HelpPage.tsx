@@ -38,7 +38,7 @@ const SECTIONS: { title: string; lines: string[] }[] = [
   {
     title: 'Feed & trade',
     lines: [
-      'Solve whole-number maths; wrong answers cost no hearts.',
+      'Solve whole-number maths. A wrong answer costs 1 heart; losing the last one returns the fish to the pen until you rest.',
       `Correct: every fish in the batch becomes fed, +${FEED_BONUS_COINS} coins, once per batch.`,
       `Only fed fish sell: ${FISH_SALE_PRICE} coins each.`,
     ],

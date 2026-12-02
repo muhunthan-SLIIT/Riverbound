@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  MAX_HEARTS,
   feedingDifficultyFor,
   type CampaignDTO,
   type FeedingAnswer,
@@ -93,6 +94,7 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
       setResult(response);
       setCampaign(response.campaign);
       play(response.result === 'correct' ? 'feed_correct' : 'feed_wrong');
+      if (response.heartsLost > 0) setTimeout(() => play('heart_lost'), 350);
       if (response.result === 'correct') setTimeout(() => play('coins'), 400);
     } catch (err) {
       const uncertain = err instanceof ApiError && (err.code === 'NETWORK' || err.status >= 500);
@@ -219,7 +221,12 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
           {correct && result ? (
             <RewardPanel result={result} campaignId={c.id} />
           ) : result?.result === 'wrong' ? (
-            <WrongPanel result={result} onRetry={() => void newQuestion()} retrying={retrying} />
+            <WrongPanel
+              result={result}
+              onRetry={() => void newQuestion()}
+              retrying={retrying}
+              onRest={() => navigate(paths.camp(c.id), { state: { rest: true } })}
+            />
           ) : (
             <QuestionForm key={load.challenge.id} challenge={load.challenge} label={copy.label} hint={copy.hint} submitting={submitting} onSubmit={submit} />
           )}
@@ -243,7 +250,8 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
           </button>
         )}
         <p className="feed__note">
-          {correct ? `Fed ${c.inventory.fedAvailable}` : `Reserved ${c.inventory.unfedReserved}`} · No timer · Wrong answers never cost hearts.
+          {correct ? `Fed ${c.inventory.fedAvailable}` : `Reserved ${c.inventory.unfedReserved}`} · No timer · A wrong answer costs 1 heart (Hearts{' '}
+          {c.hearts} / {MAX_HEARTS}).
         </p>
       </footer>
 
@@ -400,22 +408,47 @@ function RewardPanel({ result, campaignId }: { result: FeedingAnswerResponse; ca
   );
 }
 
-/** Wrong: show the working. Nothing is lost; the next try is a NEW question for the same fish. */
-function WrongPanel({ result, onRetry, retrying }: { result: FeedingAnswerResponse; onRetry: () => void; retrying: boolean }) {
+/**
+ * Wrong: show the working. Rules v2.9: it costs 1 heart; the next try is a NEW question for the same fish.
+ * If that was the last heart, the batch is closed (fish back in the pen) and the explorer must rest first.
+ */
+function WrongPanel({
+  result,
+  onRetry,
+  retrying,
+  onRest,
+}: {
+  result: FeedingAnswerResponse;
+  onRetry: () => void;
+  retrying: boolean;
+  onRest: () => void;
+}) {
+  const hearts = result.campaign.hearts;
   return (
     <div className="feed__result feed__result--wrong" role="alert">
-      <p className="feed__result-title">Not quite. Here is how it works:</p>
+      <p className="feed__result-title">
+        Not quite. {result.heartsLost > 0 ? `−${result.heartsLost} heart (Hearts ${hearts} / ${MAX_HEARTS}).` : ''} Here is how it works:
+      </p>
       <ol className="feed__steps">
         {(result.workedSolution ?? []).map((step) => (
           <li key={step}>{step}</li>
         ))}
       </ol>
       <p className="feed__result-text">
-        The answer was <strong>{answerText(result.correctAnswer)}</strong>. No hearts or coins lost. Your fish are still reserved.
+        The answer was <strong>{answerText(result.correctAnswer)}</strong>.{' '}
+        {result.outOfHearts
+          ? 'That was your last heart, so this batch is closed and your fish are back in the pen. Rest at the campfire, then feed them again.'
+          : 'No coins lost. Your fish are still reserved.'}
       </p>
-      <button type="button" className="btn btn-primary" onClick={onRetry} disabled={retrying} aria-busy={retrying}>
-        {retrying ? 'Preparing…' : 'Try a new question'}
-      </button>
+      {result.outOfHearts ? (
+        <button type="button" className="btn btn-primary" onClick={onRest}>
+          Rest at the Campfire
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary" onClick={onRetry} disabled={retrying} aria-busy={retrying}>
+          {retrying ? 'Preparing…' : 'Try a new question'}
+        </button>
+      )}
     </div>
   );
 }

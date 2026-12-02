@@ -8,6 +8,7 @@ export const paths = {
   newCampaign: '/campaigns/new',
   settings: '/settings',
   help: '/help',
+  share: (token: string) => `/share/${token}`,
   intro: (id: string) => `/campaigns/${id}/intro`,
   tutorial: (id: string) => `/campaigns/${id}/tutorial`,
   camp: (id: string) => `/campaigns/${id}/camp`,

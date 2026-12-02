@@ -10,6 +10,7 @@ import type {
   HazardAnswerResult,
   HazardStart,
   LeaderboardDTO,
+  ShareDTO,
   FeedingChallengeDTO,
   ItemId,
   RegionId,
@@ -110,6 +111,12 @@ export const soundApi = {
 };
 
 /** River weather (Open-Meteo via the worker): what each region would use if a trip started now. */
+/** Share my result: a signed JWT link for a finished journey; reading one needs no sign-in. */
+export const shareApi = {
+  create: (campaignId: string) => api.post<{ token: string; path: string; expiresAt: string }>(`/campaigns/${campaignId}/share`),
+  read: (token: string, signal?: AbortSignal) => api.get<{ share: ShareDTO }>(`/share/${encodeURIComponent(token)}`, signal),
+};
+
 export const weatherApi = {
   list: (signal?: AbortSignal) => api.get<WeatherListDTO>('/weather', signal),
 };

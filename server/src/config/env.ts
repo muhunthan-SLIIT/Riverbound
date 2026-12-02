@@ -1,4 +1,5 @@
 // Reads settings from environment variables (server/.env). Secrets stay on the server only.
+import { randomBytes } from 'node:crypto';
 
 export type Env = {
   mongodbUri: string;
@@ -7,6 +8,8 @@ export type Env = {
   appOrigin: string;
   isProduction: boolean;
   sessionDays: number;
+  /** Signs share-link JWTs (services/share.service.ts). Required in production. */
+  shareTokenSecret: string;
   /** Google sign-in. null when GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set (the button is then disabled). */
   google: { clientId: string; clientSecret: string; redirectUri: string } | null;
 };
@@ -24,6 +27,19 @@ function optional(name: string): string | null {
   return value && !value.includes('<') ? value : null;
 }
 
+/**
+ * The share-link secret. In development a random one is made if none is set (share links then stop working
+ * when the server restarts). In production it must be set, so links keep working.
+ */
+function shareSecret(isProduction: boolean): string {
+  const value = optional('SHARE_TOKEN_SECRET');
+  if (value && value.length >= 32) return value;
+  if (isProduction) throw new Error('SHARE_TOKEN_SECRET must be set (at least 32 characters) in production.');
+  if (value) console.warn('SHARE_TOKEN_SECRET is shorter than 32 characters; using a temporary random secret instead.');
+  else console.warn('SHARE_TOKEN_SECRET is not set; share links will stop working when the server restarts.');
+  return randomBytes(32).toString('hex');
+}
+
 export function loadEnv(): Env {
   const appOrigin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
   const googleClientId = optional('GOOGLE_CLIENT_ID');
@@ -35,6 +51,7 @@ export function loadEnv(): Env {
     appOrigin,
     isProduction: process.env.NODE_ENV === 'production',
     sessionDays: Number(process.env.SESSION_DAYS ?? 7),
+    shareTokenSecret: shareSecret(process.env.NODE_ENV === 'production'),
     google:
       googleClientId && googleClientSecret
         ? {

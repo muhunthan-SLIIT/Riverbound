@@ -28,6 +28,7 @@ export type {
   RegionResultDTO,
   ExpeditionDTO,
   LeaderboardDTO,
+  ShareDTO,
   LeaderboardEntryDTO,
   FeedingChallengeDTO,
   InventoryDTO,

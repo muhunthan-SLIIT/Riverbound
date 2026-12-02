@@ -5,12 +5,16 @@ import type { Env } from '../config/env.ts';
 import { isDatabaseConnected } from '../config/db.ts';
 import { authController } from '../controllers/auth.controller.ts';
 import { gameController as g } from '../controllers/game.controller.ts';
+import { shareController } from '../controllers/share.controller.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { rateLimit } from '../middleware/security.ts';
+import { gameRpcMethods } from '../rpc/rpcMethods.ts';
+import { createRpcServer } from '../rpc/rpcServer.ts';
 
 export function buildRoutes(env: Env): Router {
   const router = Router();
   const auth = authController(env);
+  const share = shareController(env);
   const authLimit = rateLimit('auth', 20, 15 * 60_000); // 20 sign-in/register tries per 15 minutes
   const guestLimit = rateLimit('guest', GUEST_STARTS_PER_HOUR, 60 * 60_000); // so nobody can fill the database with guests
   const gameLimit = rateLimit('game', 120, 60_000); // 120 game actions per minute
@@ -39,6 +43,15 @@ export function buildRoutes(env: Env): Router {
   router.get('/shop', g.shopCatalogue);
   router.get('/sounds', g.sounds);
   router.get('/weather', g.weather);
+  router.get('/share/:token', rateLimit('share', 60, 60_000), share.read); // anyone with the link, no sign-in
+
+  // JSON-RPC 2.0: read-only procedures called by name (see rpc/rpcServer.ts). Game actions stay on REST.
+  const rpc = createRpcServer(gameRpcMethods);
+  router.post('/rpc', rateLimit('rpc', 60, 60_000), async (req, res) => {
+    const reply = await rpc.handle(req.body);
+    if (reply === null) res.status(204).end(); // only notifications: nothing to send back
+    else res.json(reply);
+  });
 
   // Everything below needs a signed-in player
   router.use(requireAuth, gameLimit);
@@ -71,6 +84,7 @@ export function buildRoutes(env: Env): Router {
   router.post('/campaigns/:id/hazard', g.startHazard);
   router.post('/campaigns/:id/companions/:companionId/use', g.useCompanion);
   router.post('/campaigns/:id/return-to-camp', g.returnToCamp);
+  router.post('/campaigns/:id/share', share.create);
 
   return router;
 }

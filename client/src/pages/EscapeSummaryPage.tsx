@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { REGIONS, type CompanionId } from '@riverbound/shared';
 import { portraits } from '../assets/art.ts';
 import { PageStatus } from '../components/PageStatus.tsx';
+import { ShareResult } from '../components/game/ShareResult.tsx';
 import { SceneBackground } from '../components/SceneBackground.tsx';
 import { useCampaign } from '../hooks/useCampaign.ts';
 import { paths } from '../routes/paths.ts';
@@ -78,6 +79,7 @@ export function EscapeSummaryPage() {
           <Link to={paths.campaigns} className="btn btn-primary escape__primary">
             Campaign Selection
           </Link>
+          <ShareResult campaignId={c.id} />
         </section>
         <Link to={paths.newCampaign} className="btn btn-chip escape__new">
           Start New Campaign

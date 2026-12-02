@@ -27,6 +27,7 @@ import { ExpeditionFailedPage } from './pages/ExpeditionFailedPage.tsx';
 import { EscapeSummaryPage } from './pages/EscapeSummaryPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { HelpPage } from './pages/HelpPage.tsx';
+import { SharePage } from './pages/SharePage.tsx';
 
 export function App() {
   return (
@@ -37,6 +38,7 @@ export function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/login" element={<SignInPage />} />
       <Route path="/help" element={<HelpPage />} />
+      <Route path="/share/:token" element={<SharePage />} />
 
       {/* Pages that need a signed-in player */}
       <Route element={<ProtectedRoute />}>

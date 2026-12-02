@@ -194,5 +194,19 @@ export type LeaderboardDTO = {
   totalPlayers: number; // players who have finished
 };
 
+/**
+ * A shared result (GET /api/share/:token, public). Comes from a signed JWT, so it holds only public facts:
+ * never an email, account ID or campaign ID.
+ */
+export type ShareDTO = {
+  explorerName: string;
+  character: CharacterId;
+  score: number;
+  crew: CompanionId[];
+  perfectRate: number | null;
+  finishedAt: string;
+  expiresAt: string;
+};
+
 /** GET /api/weather: the weather each region would use if a trip started now. */
 export type WeatherListDTO = { weather: RegionWeather[] };

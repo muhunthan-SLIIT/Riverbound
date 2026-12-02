@@ -62,8 +62,12 @@ export const gameController = {
   async buy(req: Request, res: Response) {
     res.json(await camp.buyItem(actionIds(req, res), asObject(req.body).itemId));
   },
-  async rest(req: Request, res: Response) {
-    res.json({ campaign: await camp.rest(actionIds(req, res)) });
+  // Campfire rest (rules v2.8): sit down, and later stand up keeping the hearts earned (time on the server).
+  async startRest(req: Request, res: Response) {
+    res.json({ campaign: await camp.startRest(actionIds(req, res)) });
+  },
+  async stopRest(req: Request, res: Response) {
+    res.json(await camp.stopRest(actionIds(req, res)));
   },
 
   // ----- feeding -----

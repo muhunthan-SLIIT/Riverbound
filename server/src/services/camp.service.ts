@@ -8,10 +8,12 @@ import {
   getItemState,
   getShopItem,
   isItemId,
+  restProgress,
   rollCatch,
   type CampaignDTO,
   type ShopItemDTO,
 } from '@riverbound/shared';
+import type { CampaignDoc } from '../models/index.ts';
 import { badRequest, conflict } from '../utils/errors.ts';
 import { requirePositiveInt } from '../utils/validate.ts';
 import { runAction } from './action.service.ts';
@@ -84,13 +86,44 @@ export async function buyItem({ campaignId, ownerId, key }: Ids, rawItemId: unkn
   });
 }
 
-/** Resting is free and refills hearts to 3. It always works at camp, even with 0 coins. */
-export async function rest({ campaignId, ownerId, key }: Ids): Promise<CampaignDTO> {
-  return runAction({ ownerId, key, operation: 'camp.rest', payload: { campaignId: campaignId.toString() } }, async (session) => {
+// ---------------------------------------------------------------- campfire rest (rules v2.8)
+// Resting is free, but takes time: the 1st heart regained comes after 2 minutes, the 2nd after 3 more,
+// the 3rd after 5 more (shared/src/rules/rest.ts). The server stores only the start time and the hearts
+// at that moment; the hearts earned are worked out from the server's clock when the rest is collected,
+// so the browser cannot speed it up. The rest keeps going while the player is on another page.
+
+type Clock = () => Date;
+const systemClock: Clock = () => new Date();
+
+/** Adds the hearts earned so far and ends the rest. Returns how many hearts were added. */
+export function settleRest(c: CampaignDoc, now: Date): number {
+  if (!c.rest) return 0;
+  const progress = restProgress(c.rest.heartsAtStart, now.getTime() - c.rest.startedAt.getTime());
+  const gained = Math.max(0, progress.hearts - c.hearts);
+  c.hearts = Math.max(c.hearts, progress.hearts);
+  c.rest = null;
+  return gained;
+}
+
+/** POST /campaigns/:id/camp/rest/start: sit down at the campfire (or keep sitting, if already resting). */
+export async function startRest({ campaignId, ownerId, key }: Ids, clock: Clock = systemClock): Promise<CampaignDTO> {
+  return runAction({ ownerId, key, operation: 'camp.rest.start', payload: { campaignId: campaignId.toString() } }, async (session) => {
     const c = await loadOwnedCampaign(campaignId, ownerId, session);
     assertAtCampAndFree(c);
-    c.hearts = MAX_HEARTS;
+    if (c.rest) return toCampaignDTO(c); // already resting: the clock keeps running
+    if (c.hearts >= MAX_HEARTS) throw conflict('FULL_HEALTH', 'Your hearts are already full.');
+    c.rest = { startedAt: clock(), heartsAtStart: c.hearts };
     await c.save({ session });
     return toCampaignDTO(c);
+  });
+}
+
+/** POST /campaigns/:id/camp/rest/stop: stand up and keep the hearts earned so far. */
+export async function stopRest({ campaignId, ownerId, key }: Ids, clock: Clock = systemClock): Promise<{ heartsGained: number; campaign: CampaignDTO }> {
+  return runAction({ ownerId, key, operation: 'camp.rest.stop', payload: { campaignId: campaignId.toString() } }, async (session) => {
+    const c = await loadOwnedCampaign(campaignId, ownerId, session);
+    const heartsGained = settleRest(c, clock());
+    await c.save({ session });
+    return { heartsGained, campaign: toCampaignDTO(c) };
   });
 }

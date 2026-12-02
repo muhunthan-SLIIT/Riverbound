@@ -10,6 +10,7 @@ export * from './rules/crossing.ts';
 export * from './rules/hazard.ts';
 export * from './rules/sounds.ts';
 export * from './rules/account.ts';
+export * from './rules/rest.ts';
 export * from './rules/weather.ts';
 export * from './rules/objectives.ts';
 export type {

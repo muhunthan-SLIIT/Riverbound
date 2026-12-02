@@ -67,7 +67,8 @@ export function buildRoutes(env: Env): Router {
   router.post('/campaigns/:id/fish/sell', g.sellFish);
   router.get('/campaigns/:id/shop', g.campaignShop);
   router.post('/campaigns/:id/buy', g.buy);
-  router.post('/campaigns/:id/camp/rest', g.rest);
+  router.post('/campaigns/:id/camp/rest/start', g.startRest);
+  router.post('/campaigns/:id/camp/rest/stop', g.stopRest);
 
   router.post('/campaigns/:id/feeding/start', g.startFeeding);
   router.get('/campaigns/:id/feeding/active', g.activeFeeding);

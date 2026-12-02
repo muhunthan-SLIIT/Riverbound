@@ -1,7 +1,8 @@
 // Page 17: Route Details & Preparation (Figma node 18:544).
 // Shows the route's story, the gear checklist, hearts, companion abilities and the expedition mode.
 // "Start Expedition" asks the server to start (POST /api/campaigns/:id/route/start). The server checks
-// the route order and the gear again, starts the player fully rested, and returns the first picture.
+// the route order and the gear again, and returns the first picture. Rules v2.8: the explorer sets off with
+// the hearts they have (a campfire rest in progress is collected first), and needs at least one.
 // Timed or untimed is chosen here, before leaving; it cannot be changed mid-trip.
 // River weather: shown before leaving (what the trip would get now). Rain or storm takes 5 s off each
 // timed crossing. The server fixes the weather when the trip starts; during a trip the saved weather shows.
@@ -14,6 +15,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   COMPANIONS,
   MAX_HEARTS,
+  MIN_HEARTS_TO_LEAVE,
+  restProgress,
   getRegion,
   getShopItem,
   isRegionId,
@@ -111,6 +114,9 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
   const weather = onThisTrip ? (c.expedition?.weather ?? undefined) : forecast?.[regionId];
   const timerSeconds = Math.max(10, region.timerSeconds - (weather?.timerPenaltySeconds ?? 0));
 
+  // Hearts the explorer would leave with now: a campfire rest in progress counts (the server collects it).
+  const heartsToLeave = c.rest ? restProgress(c.rest.heartsAtStart, c.rest.elapsedMs).hearts : c.hearts;
+
   /** Why the Start button is disabled (null = ready to go). */
   let blocker: string | null = null;
   if (status === 'cleared') blocker = 'You have already cleared this route.';
@@ -119,6 +125,7 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
   else if (c.state === 'feeding') blocker = 'Finish or cancel your feeding batch first.';
   else if (c.state === 'crossing' && !onThisTrip) blocker = 'You are already on another route.';
   else if (missing.length > 0) blocker = `Still needed: ${missing.map((m) => getShopItem(m).name.toLowerCase()).join(', ')}.`;
+  else if (!onThisTrip && heartsToLeave < MIN_HEARTS_TO_LEAVE) blocker = 'You have no hearts left. Rest at the campfire before you set off.';
 
   const go = async (action: 'start' | 'continue') => {
     setPending(true);
@@ -189,7 +196,7 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
         <p className="route__text route__facts">
           {onThisTrip && c.expedition
             ? `Crossing ${c.expedition.encounterIndex + 1} of ${region.encounters} · Hearts ${c.hearts} / ${MAX_HEARTS}`
-            : `${region.encounters} encounters · Hearts ${MAX_HEARTS} / ${MAX_HEARTS}${c.hearts < MAX_HEARTS ? ' (you set off fully rested)' : ''}`}
+            : `${region.encounters} encounters · You set off with ${heartsToLeave} / ${MAX_HEARTS} hearts${heartsToLeave < MAX_HEARTS ? ' (rest at the campfire to recover more)' : ''}`}
           <br />
           {rescued.length === 0 ? 'Companion abilities: none rescued yet.' : 'Companion abilities:'}
         </p>

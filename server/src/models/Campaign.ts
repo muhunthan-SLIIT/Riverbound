@@ -43,6 +43,8 @@ export interface ICampaign {
     crossingPerfectUnassisted: number;
     crossingAnswersUnassisted: number;
   };
+  /** Resting at the campfire (rules v2.8): when it started and the hearts at that moment, or null. */
+  rest: { startedAt: Date; heartsAtStart: number } | null;
   // The current trip down the river (null at camp). Kept after a failure so the failure page can describe it.
   expedition: {
     regionId: RegionId;
@@ -131,6 +133,10 @@ const campaignSchema = new Schema<ICampaign>(
       crossingHinted: nonNegativeInt(),
       crossingPerfectUnassisted: nonNegativeInt(),
       crossingAnswersUnassisted: nonNegativeInt(),
+    },
+    rest: {
+      type: new Schema({ startedAt: { type: Date, required: true }, heartsAtStart: { type: Number, required: true, min: 0, max: 3 } }, { _id: false }),
+      default: null,
     },
     expedition: {
       type: new Schema(

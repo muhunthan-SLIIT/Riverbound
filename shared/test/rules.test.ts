@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveHazard } from '../src/rules/hazard.ts';
+import { REST_HEART_AT_MS, restProgress } from '../src/rules/rest.ts';
 import {
   FEEDING_TYPES,
   TYPES_BY_DIFFICULTY,
@@ -320,4 +321,24 @@ test('danger check: both counts right escapes with no loss; anything else costs 
   assert.deepEqual(resolveHazard({ ...base, fishAnswer: 8, chestAnswer: 4, heartsBefore: 3, expired: true }), { category: 'timeout', heartsAfter: 2, failed: false });
   // the outcome has no coins or points at all
   assert.equal('coins' in resolveHazard({ ...base, fishAnswer: 8, chestAnswer: 4, heartsBefore: 3 }), false);
+});
+
+// ---- campfire rest (rules v2.8) ----
+test('campfire rest: hearts come back after 2, 5 and 10 minutes', () => {
+  const min = 60_000;
+  assert.deepEqual(REST_HEART_AT_MS, [2 * min, 5 * min, 10 * min]);
+  assert.equal(restProgress(0, 1.9 * min).hearts, 0);
+  assert.equal(restProgress(0, 2 * min).hearts, 1);
+  assert.equal(restProgress(0, 4.9 * min).hearts, 1);
+  assert.equal(restProgress(0, 5 * min).hearts, 2);
+  assert.equal(restProgress(0, 10 * min).hearts, 3);
+  assert.equal(restProgress(0, 99 * min).hearts, 3); // never above the maximum
+  // missing one heart: the first heart of a rest always takes 2 minutes
+  assert.deepEqual(restProgress(2, 2 * min), { hearts: 3, earned: 1, needed: 1, nextHeartAtMs: null, fullAtMs: 2 * min, done: true });
+  const p = restProgress(1, 3 * min);
+  assert.equal(p.hearts, 2);
+  assert.equal(p.nextHeartAtMs, 5 * min);
+  assert.equal(p.fullAtMs, 5 * min);
+  assert.equal(restProgress(3, 0).done, true); // already full
+  assert.equal(restProgress(0, -5).hearts, 0); // a clock going backwards gives nothing
 });

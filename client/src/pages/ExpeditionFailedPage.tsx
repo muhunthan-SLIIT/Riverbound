@@ -3,7 +3,7 @@
 // coins, fish, gear, companions and score stay; only the unfinished route restarts.
 // Each button first moves the campaign back to camp (POST /return-to-camp), then:
 //   Return to Camp -> camp page
-//   Free Rest      -> also POST /camp/rest (3 hearts, free), stays here to show it worked
+//   Rest at the Campfire -> camp page with the campfire open (timed rest, rules v2.8)
 //   Prepare Again  -> Route Details for the same route
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { MAX_HEARTS, getRegion, type CampaignDTO, type RegionId } from '@riverbo
 import { GameLayout } from '../components/game/GameLayout.tsx';
 import { useSound } from '../hooks/SoundContext.tsx';
 import { ApiError, newActionKey } from '../services/apiClient.ts';
-import { campApi, crossingApi } from '../services/gameApi.ts';
+import { crossingApi } from '../services/gameApi.ts';
 import { paths } from '../routes/paths.ts';
 import { resumePath } from '../routes/resume.ts';
 import '../styles/pages/failed.css';
@@ -31,7 +31,6 @@ function Failed({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampai
   const { play } = useSound();
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
-  const [rested, setRested] = useState(false);
   const returnKey = useRef(newActionKey());
   // Remember which route failed: the server clears it once the player is back at camp.
   const [lastRoute] = useState<RegionId | null>(c.expedition?.regionId ?? null);
@@ -70,13 +69,9 @@ function Failed({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampai
       const atCamp = await ensureAtCamp();
       if (kind === 'camp') return navigate(paths.camp(c.id));
       if (kind === 'prepare') return navigate(lastRoute ? paths.route(c.id, lastRoute) : paths.map(c.id));
-      if (atCamp.hearts < MAX_HEARTS) {
-        const { campaign } = await campApi.rest(c.id);
-        setCampaign(campaign);
-      }
-      setRested(true);
+      // Rest at the campfire: the camp page opens the campfire (hearts come back over time).
       play('button');
-      setBusy(null);
+      return navigate(paths.camp(atCamp.id), { state: { rest: true } });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
       setBusy(null);
@@ -100,7 +95,7 @@ function Failed({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampai
         Only unfinished route traversal resets. There is no paid revive.
       </p>
       <p className="failed__hearts" aria-live="polite">
-        Hearts {c.hearts} / {MAX_HEARTS} · {full ? 'Fully rested and ready.' : 'Recover for free at camp.'}
+        Hearts {c.hearts} / {MAX_HEARTS} · {full ? 'Fully rested and ready.' : 'Rest at the campfire to recover.'}
       </p>
 
       <div className="failed__actions">
@@ -108,7 +103,7 @@ function Failed({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampai
           {busy === 'camp' ? 'Heading back…' : 'Return to Camp'}
         </button>
         <button type="button" className="btn btn-secondary failed__rest" onClick={() => void run('rest')} disabled={busy !== null || full} aria-busy={busy === 'rest'}>
-          {busy === 'rest' ? 'Resting…' : full ? 'Hearts full' : 'Free Rest'}
+          {busy === 'rest' ? 'Heading to the fire…' : full ? 'Hearts full' : 'Rest at the Campfire'}
         </button>
         <button type="button" className="btn btn-link failed__prepare" onClick={() => void run('prepare')} disabled={busy !== null}>
           {busy === 'prepare' ? 'Please wait…' : 'Prepare Again'}
@@ -121,11 +116,9 @@ function Failed({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampai
         </p>
       ) : (
         <p className="failed__note" aria-live="polite">
-          {rested
-            ? 'You rested by the campfire. Hearts 3 / 3.'
-            : routeName
-              ? `Prepare Again opens ${routeName}, starting from the first crossing. Every expedition starts with full hearts.`
-              : 'Every expedition starts with full hearts.'}
+          {routeName
+            ? `Prepare Again opens ${routeName}, starting from the first crossing. You set off with the hearts you have, so rest first: 1st heart 2 min, 2nd 3 min more, 3rd 5 min more.`
+            : 'You set off with the hearts you have, so rest at the campfire first: 1st heart 2 min, 2nd 3 min more, 3rd 5 min more.'}
         </p>
       )}
     </main>

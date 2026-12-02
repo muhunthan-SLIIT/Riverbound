@@ -45,6 +45,7 @@ export function toCampaignDTO(c: CampaignDoc): CampaignDTO {
       fishSold: c.totals.fishSold,
       spent: c.totals.spent,
     },
+    rest: c.rest ? { heartsAtStart: c.rest.heartsAtStart, elapsedMs: Math.max(0, Date.now() - c.rest.startedAt.getTime()) } : null,
     expedition: c.expedition
       ? {
           regionId: c.expedition.regionId,

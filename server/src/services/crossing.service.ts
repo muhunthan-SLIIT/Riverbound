@@ -10,6 +10,7 @@ import type { ClientSession, Types } from 'mongoose';
 import {
   COMPANIONS,
   MAX_HEARTS,
+  MIN_HEARTS_TO_LEAVE,
   POINTS_PER_HEART_REGION_BONUS,
   REGIONS,
   getRegion,
@@ -39,6 +40,7 @@ import { runAction } from './action.service.ts';
 import { assertAtCampAndFree, loadOwnedCampaign } from './campaign.service.ts';
 import { toCampaignDTO, toCrossingChallengeDTO } from './dto.ts';
 import { gameEvents } from '../events/gameEvents.ts';
+import { settleRest } from './camp.service.ts';
 
 /** Extra seconds allowed for network delay before a timed answer counts as late. */
 const DEADLINE_GRACE_MS = 2000;
@@ -136,8 +138,10 @@ export async function startRoute(
     const missing = missingGear(regionId, c.inventory.ownedItems);
     if (missing.length > 0) throw conflict('MISSING_GEAR', 'You still need some gear for this route. Check the shop.');
 
-    // Every expedition starts fully rested (rules: "Start a new expedition fully rested").
-    c.hearts = MAX_HEARTS;
+    // Rules v2.8: a trip no longer refills hearts. A rest in progress is collected now (the hearts earned
+    // so far count), and the explorer leaves with the hearts they have: at least MIN_HEARTS_TO_LEAVE.
+    settleRest(c, clock());
+    if (c.hearts < MIN_HEARTS_TO_LEAVE) throw conflict('NO_HEARTS', 'You have no hearts left. Rest at the campfire before you set off.');
     c.state = 'crossing';
     // The weather is fixed now, so it cannot change in the middle of the trip (it also sets the timer).
     const weather = await getRegionWeather(regionId, clock(), session);

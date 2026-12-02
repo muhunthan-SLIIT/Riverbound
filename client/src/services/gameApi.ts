@@ -59,7 +59,10 @@ export const campApi = {
   catalogue: () => api.get<{ items: ShopItem[] }>('/shop'),
   shop: (id: string) => api.get<{ items: ShopItemDTO[] }>(`/campaigns/${id}/shop`),
   buy: (id: string, itemId: ItemId, key?: string) => api.post<{ itemId: ItemId; campaign: CampaignDTO }>(`/campaigns/${id}/buy`, { itemId }, key),
-  rest: (id: string) => api.post<CampaignResponse>(`/campaigns/${id}/camp/rest`),
+  /** Campfire rest (rules v2.8): sit down; the server keeps the clock. */
+  restStart: (id: string, key: string) => api.post<CampaignResponse>(`/campaigns/${id}/camp/rest/start`, {}, key),
+  /** Stand up and keep the hearts earned so far. */
+  restStop: (id: string, key: string) => api.post<CampaignResponse & { heartsGained: number }>(`/campaigns/${id}/camp/rest/stop`, {}, key),
 };
 
 export type FeedingAnswerResponse = {

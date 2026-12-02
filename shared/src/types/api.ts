@@ -35,6 +35,12 @@ export type CampaignDTO = {
   activeChallengeId: string | null;
   inventory: InventoryDTO;
   totals: { fishCaught: number; saleIncome: number; feedingBonus: number; crossingLoot: number; fishSold: number; spent: number };
+  /**
+   * Resting at the campfire (rules v2.8), or null. elapsedMs is measured by the server when this was sent,
+   * so the browser can count on from it without trusting its own clock. Hearts are only added when the
+   * rest is collected (POST /camp/rest/stop) or the player leaves on a trip.
+   */
+  rest: { heartsAtStart: number; elapsedMs: number } | null;
   /** The current trip down the river, or null at camp. */
   expedition: ExpeditionDTO | null;
   /** Regions where Mira's fish-count hint was already used (once per region per campaign). */

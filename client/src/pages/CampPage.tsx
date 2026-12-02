@@ -10,15 +10,15 @@
 // together, a drag never counts as a click, and tabbing to a place slides it into the middle.
 // Walk to the place (17 Nov 2026): clicking a place makes the explorer step out of the tent and walk
 // there first, then the page opens (see CampWalker). Click again or press Escape to skip.
-// The Campfire gives a free rest (POST /api/campaigns/:id/camp/rest) that refills hearts to 3.
+// The Campfire (rules v2.8): the explorer walks to the fire and sits down (RestPanel). Hearts come back one at
+// a time (2, 3 and 5 minutes), timed by the server; the rest goes on while the player explores the camp.
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { MAX_HEARTS, campNameFor, type CampaignDTO } from '@riverbound/shared';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { campNameFor, type CampaignDTO } from '@riverbound/shared';
 import { CampWalker, type CampWalkerHandle } from '../components/game/CampWalker.tsx';
 import { GameLayout } from '../components/game/GameLayout.tsx';
-import { useSound } from '../hooks/SoundContext.tsx';
+import { RestPanel } from '../components/game/RestPanel.tsx';
 import { useToast } from '../hooks/useToast.ts';
-import { campApi } from '../services/gameApi.ts';
 import { paths } from '../routes/paths.ts';
 import '../styles/pages/camp.css';
 
@@ -30,7 +30,7 @@ const PLACES: (Place & { to: ((id: string) => string) | null })[] = [
   { key: 'rack', label: 'Equipment Rack', hint: 'Your gear', left: 19, top: 34, width: 14, height: 24, to: paths.equipment },
   { key: 'merchant', label: 'Merchant', hint: 'Shop & sell', left: 55.5, top: 9, width: 17.5, height: 30, to: paths.shop },
   { key: 'map', label: 'Map Table', hint: 'River map', left: 66.5, top: 39.5, width: 19, height: 19, to: paths.map },
-  { key: 'campfire', label: 'Campfire', hint: 'Free rest', left: 42.5, top: 42, width: 11, height: 12, to: null },
+  { key: 'campfire', label: 'Campfire', hint: 'Rest & recover hearts', left: 42.5, top: 42, width: 11, height: 12, to: null },
   { key: 'dock', label: 'Dock', hint: 'Catch fish', left: 15, top: 61, width: 20, height: 25, to: paths.fishing },
   { key: 'pen', label: 'Fish Pen', hint: 'Prepare & feed', left: 65.5, top: 71, width: 21, height: 25, to: paths.feeding },
 ];
@@ -183,9 +183,10 @@ export function CampPage() {
 }
 
 function CampContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampaign: (c: CampaignDTO) => void }) {
-  const { toast, show } = useToast();
-  const { play } = useSound();
-  const [resting, setResting] = useState(false);
+  const { toast } = useToast();
+  const location = useLocation();
+  // Open the campfire straight away when coming from "Rest at the campfire" (Expedition Failed page).
+  const [restOpen, setRestOpen] = useState(() => (location.state as { rest?: unknown } | null)?.rest === true);
   const mapRef = useRef<HTMLElement | null>(null);
   const [dragged, setDragged] = useState(false);
   const markDragged = useRef(() => setDragged(true)).current;
@@ -222,23 +223,6 @@ function CampContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setC
     void walkThen(placeKey, () => navigate(to));
   };
 
-  const rest = async () => {
-    if (c.hearts >= MAX_HEARTS) {
-      show(`Fully rested. Hearts ${MAX_HEARTS} / ${MAX_HEARTS}.`);
-      return;
-    }
-    setResting(true);
-    try {
-      const { campaign } = await campApi.rest(c.id);
-      setCampaign(campaign);
-      play('button');
-      show(`You rest by the fire. Hearts restored to ${campaign.hearts} / ${MAX_HEARTS}.`);
-    } catch (error) {
-      show(error instanceof Error ? error.message : 'Could not rest right now.', 'error');
-    } finally {
-      setResting(false);
-    }
-  };
 
   return (
     <>
@@ -259,7 +243,7 @@ function CampContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setC
               <>
                 <span className="camp-map__marker" aria-hidden="true" />
                 <span className="camp-map__label">
-                  <strong>{place.key === 'campfire' && resting ? 'Resting…' : place.label}</strong>
+                  <strong>{place.key === 'campfire' && c.rest ? 'Resting…' : place.label}</strong>
                   <span className="camp-map__hint"> · {place.hint}</span>
                 </span>
               </>
@@ -273,8 +257,7 @@ function CampContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setC
                 style={style}
                 data-label={place.top < 20 ? 'below' : undefined}
                 draggable={false}
-                onClick={() => void walkThen('campfire', () => void rest())}
-                disabled={resting}
+                onClick={() => void walkThen('campfire', () => setRestOpen(true))}
               >
                   {inner}
                 </button>
@@ -302,6 +285,8 @@ function CampContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setC
       <p className={`camp__drag-hint${dragged ? ' camp__drag-hint--hidden' : ''}`} aria-hidden="true">
         <span aria-hidden="true">✥</span> Drag to look around the camp
       </p>
+
+      {restOpen && <RestPanel campaign={c} setCampaign={setCampaign} onClose={() => setRestOpen(false)} />}
 
       {toast && (
         <p className={`toast${toast.kind === 'error' ? ' toast--error' : ''}`} role="status">

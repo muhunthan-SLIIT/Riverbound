@@ -133,7 +133,7 @@ export function HelpPage() {
               </li>
               <li>
                 <strong>Settings in your browser</strong> (local storage): sound on or off and volume, reduced motion, calm swim mode and your best swim
-                times. You can clear them at any time in your browser settings.
+                times, and which "How to play" guides you have seen. You can clear them at any time in your browser settings.
               </li>
               <li>
                 <strong>Your account:</strong> we keep your email address, explorer name and a scrambled (hashed) password, never the password

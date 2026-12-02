@@ -10,6 +10,8 @@
 // server WITHOUT a crossing yet (swimFirst), then plays the swim to the first wreck (RiverSwim). Hitting a
 // danger on the way opens a danger check. At the wreck the first crossing is requested (route/next), so its
 // timer never runs during the swim.
+// Rules v2.10 (3 Dec 2026): each level is ONE swim. Steering the whole way to the end clears the level with no
+// counting picture (POST /route/finish); skipping, Calm swim or reduced motion ends with one picture (route/next).
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -27,6 +29,7 @@ import {
 } from '@riverbound/shared';
 import { scenes } from '../assets/art.ts';
 import { GameLayout } from '../components/game/GameLayout.tsx';
+import { HowToPlayButton, HowToPlayDialog, useGuide } from '../components/game/HowToPlay.tsx';
 import { RiverSwim } from '../components/game/RiverSwim.tsx';
 import { WeatherCard } from '../components/game/RiverWeather.tsx';
 import { useRegionWeather } from '../hooks/useRegionWeather.ts';
@@ -36,37 +39,35 @@ import { crossingApi } from '../services/gameApi.ts';
 import { paths } from '../routes/paths.ts';
 import '../styles/pages/route.css';
 
-const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six'];
-
 /** Story text for each route (Figma shows Shallow Bend; the others follow the same pattern). */
-const STORY: Record<RegionId, { title: string; art: keyof typeof scenes; artAlt: string; goal: string; text: (n: string) => string }> = {
+const STORY: Record<RegionId, { title: string; art: keyof typeof scenes; artAlt: string; goal: string; text: () => string }> = {
   shallow_bend: {
     title: 'The sandbank beyond the current.',
     art: 'fishingRiverbank',
     artAlt: 'An explorer kneels at a wooden jetty on a calm jungle river.',
     goal: 'Find Mira, your Scout',
-    text: (n) => `Reach the far bank through ${n} encounters. Her trail ends at the sunlit sandbank.`,
+    text: () => 'Swim to the far bank. Her trail ends at the sunlit sandbank.',
   },
   reed_marsh: {
     title: 'Fog lies low over the reeds.',
     art: 'reedMarsh',
     artAlt: 'Tall reeds and mist over a slow green marsh.',
     goal: 'Find Jonah, your Medic',
-    text: (n) => `Cross the marsh through ${n} encounters. His signal fire is somewhere in the fog.`,
+    text: () => 'Swim across the marsh. His signal fire is somewhere in the fog.',
   },
   rapid_gorge: {
     title: 'The gorge roars ahead.',
     art: 'crossingGorge',
     artAlt: 'White water rushing between steep rock walls.',
     goal: 'Find Tess, your Navigator',
-    text: (n) => `Survive ${n} encounters among the rapids. She is waiting at the broken crossing.`,
+    text: () => 'Survive the swim through the rapids. She is waiting at the broken crossing.',
   },
   final_crossing: {
     title: 'One last stretch to the rescue dock.',
     art: 'finalEscape',
     artAlt: 'A boat heading towards a dock at the river mouth.',
     goal: 'Bring your crew home',
-    text: (n) => `${n.charAt(0).toUpperCase() + n.slice(1)} hard encounters stand between your crew and the rescue dock.`,
+    text: () => 'One hard row stands between your crew and the rescue dock.',
   },
 };
 
@@ -94,6 +95,7 @@ function RouteContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; set
 }
 
 function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: CampaignDTO; setCampaign: (c: CampaignDTO) => void; regionId: RegionId }) {
+  const crossingGuide = useGuide('crossing');
   const navigate = useNavigate();
   const { play } = useSound();
   const region = getRegion(regionId);
@@ -109,7 +111,6 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
   const forecast = useRegionWeather();
 
   const onThisTrip = c.state === 'crossing' && c.expedition?.regionId === regionId;
-  const encounterWord = NUMBER_WORDS[region.encounters] ?? String(region.encounters);
   // On a trip: the weather saved when it started. Before: what a trip would get now.
   const weather = onThisTrip ? (c.expedition?.weather ?? undefined) : forecast?.[regionId];
   const timerSeconds = Math.max(10, region.timerSeconds - (weather?.timerPenaltySeconds ?? 0));
@@ -139,7 +140,7 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
         navigate(paths.crossing(c.id, res.challenge.id));
         return;
       }
-      // The trip has started; swim to the first wreck (the crossing is asked for on arrival).
+      // The trip has started; swim to the end (rules v2.10).
       setPending(false);
       setSwimming(true);
     } catch (err) {
@@ -151,6 +152,30 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
     }
   };
 
+  /** Rules v2.10: the player steered the whole swim; the server clears the level with no picture. */
+  const finishSwim = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      const res = await crossingApi.finish(c.id, actionKey.current);
+      actionKey.current = newActionKey();
+      setCampaign(res.campaign);
+      play('rescue');
+      navigate(paths.checkpoint(c.id));
+    } catch (err) {
+      const uncertain = err instanceof ApiError && (err.code === 'NETWORK' || err.status >= 500);
+      if (!uncertain) actionKey.current = newActionKey();
+      setError(err instanceof Error ? err.message : 'Could not finish the swim. Press Continue Expedition to try again.');
+      setPending(false);
+    }
+  };
+
+  /** Back on a trip after a reload: an open picture is resumed, otherwise the swim starts again. */
+  const continueTrip = () => {
+    if (c.activeChallengeId) void go('continue');
+    else setSwimming(true);
+  };
+
   const rescued = c.companions.map((id) => `${COMPANIONS[id].name}, ${COMPANIONS[id].role}: ${COMPANIONS[id].ability}`);
 
   return (
@@ -160,7 +185,10 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
           {region.name} · {region.difficulty}
         </p>
         <h1 className="route__title">{story.title}</h1>
+        <HowToPlayButton onClick={crossingGuide.show} className="route__howto" />
       </header>
+      {/* How to play (3 Dec 2026): opens here by itself the first time, before any crossing timer runs. */}
+      <HowToPlayDialog id="crossing" open={crossingGuide.open} onClose={crossingGuide.close} />
 
       <div className="route__story">
         <img className="route__art" src={scenes[story.art]} alt={story.artAlt} width={624} height={336} />
@@ -168,7 +196,7 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
           <h2 id="route-goal" className="route__panel-title">
             {story.goal}
           </h2>
-          <p className="route__text">{story.text(encounterWord)}</p>
+          <p className="route__text">{story.text()}</p>
           {status !== 'cleared' && <WeatherCard weather={weather} timed={onThisTrip ? c.expedition?.timed : timed} />}
         </section>
       </div>
@@ -195,8 +223,8 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
 
         <p className="route__text route__facts">
           {onThisTrip && c.expedition
-            ? `Crossing ${c.expedition.encounterIndex + 1} of ${region.encounters} · Hearts ${c.hearts} / ${MAX_HEARTS}`
-            : `${region.encounters} encounters · You set off with ${heartsToLeave} / ${MAX_HEARTS} hearts${heartsToLeave < MAX_HEARTS ? ' (rest at the campfire to recover more)' : ''}`}
+            ? `Swim in progress · Hearts ${c.hearts} / ${MAX_HEARTS}`
+            : `One swim · reach the end to clear the level · You set off with ${heartsToLeave} / ${MAX_HEARTS} hearts${heartsToLeave < MAX_HEARTS ? ' (rest at the campfire to recover more)' : ''}`}
           <br />
           {rescued.length === 0 ? 'Companion abilities: none rescued yet.' : 'Companion abilities:'}
         </p>
@@ -218,7 +246,7 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
             </label>
             <label className={`route__mode-option${timed ? ' route__mode-option--on' : ''}`}>
               <input type="radio" name="mode" checked={timed} onChange={() => setTimed(true)} />
-              Timed · {timerSeconds}s each
+              Timed · {timerSeconds}s per danger check
             </label>
             </div>
           </fieldset>
@@ -226,7 +254,7 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
 
         <div className="route__actions">
           {onThisTrip ? (
-            <button type="button" className="btn btn-primary route__start" onClick={() => void go('continue')} disabled={pending} aria-busy={pending}>
+            <button type="button" className="btn btn-primary route__start" onClick={continueTrip} disabled={pending || swimming} aria-busy={pending}>
               {pending ? 'Please wait…' : 'Continue Expedition'}
             </button>
           ) : (
@@ -253,7 +281,7 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
         ) : (
           <p id="route-note" className="route__note" aria-live="polite">
             {onThisTrip ? (
-              'Your progress is saved. Continue to the next crossing.'
+              'Your hearts are saved. Continue to swim the level again from the start.'
             ) : blocker ? (
               <>
                 {blocker}{' '}
@@ -275,9 +303,11 @@ function RouteDetails({ campaign: c, setCampaign, regionId }: { campaign: Campai
           leg={1}
           legs={region.encounters}
           weather={weather?.kind ?? null}
-          onArrive={() => {
+          onArrive={(how) => {
             setSwimming(false);
-            void go('continue');
+            // Steered the whole way: the level is cleared. Otherwise one counting picture decides it.
+            if (how === 'swam') void finishSwim();
+            else void go('continue');
           }}
           danger={{
             campaignId: c.id,

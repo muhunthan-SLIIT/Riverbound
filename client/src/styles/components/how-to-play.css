@@ -1,0 +1,68 @@
+/* "How to play" guides (3 Dec 2026). A native <dialog>: keeps keyboard focus inside and closes with Escape. */
+.howto {
+  width: min(640px, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: 0;
+  border: 1px solid rgb(242 189 82 / 45%);
+  border-radius: var(--radius-card, 20px);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 55%);
+}
+.howto::backdrop {
+  background: rgb(7 59 58 / 70%);
+}
+.howto__body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+.howto__eyebrow {
+  margin: 0;
+}
+.howto__title {
+  margin: 0;
+  font-size: clamp(24px, 2.4vw, 30px);
+}
+.howto__intro {
+  margin: 0;
+  color: var(--color-mist);
+}
+.howto__video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  background: var(--color-river);
+  object-fit: cover;
+}
+.howto__steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+  line-height: 1.45;
+}
+.howto__steps strong {
+  color: var(--color-gold);
+}
+.howto__note {
+  margin: 0;
+  color: var(--color-coral);
+  font-size: 15px;
+}
+.howto__close {
+  justify-self: end;
+  min-width: 160px;
+}
+.howto__open span {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--color-gold);
+  color: var(--color-ink);
+  font-weight: 700;
+}

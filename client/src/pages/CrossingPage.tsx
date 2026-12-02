@@ -24,6 +24,7 @@ import {
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { GameLayout } from '../components/game/GameLayout.tsx';
 import { RiverSwim } from '../components/game/RiverSwim.tsx';
+import { HowToPlayButton, HowToPlayDialog, useGuide } from '../components/game/HowToPlay.tsx';
 import { WeatherBadge, WeatherEffects } from '../components/game/RiverWeather.tsx';
 import { useSound } from '../hooks/SoundContext.tsx';
 import { ApiError, newActionKey } from '../services/apiClient.ts';
@@ -49,6 +50,8 @@ export function CrossingPage() {
 }
 
 function CrossingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampaign: (c: CampaignDTO) => void }) {
+  // How to play: only on request here, because a crossing timer keeps running (it opened on the Route page).
+  const guide = useGuide('crossing', false);
   const navigate = useNavigate();
   const { challengeId = '' } = useParams();
   const { play } = useSound();
@@ -203,7 +206,14 @@ function CrossingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; 
         </p>
         <h1 className="cross__title">{headline(open, result)}</h1>
         <WeatherBadge weather={c.expedition?.weather} />
+        <HowToPlayButton onClick={guide.show} className="cross__howto" />
       </header>
+      <HowToPlayDialog
+        id="crossing"
+        open={guide.open}
+        onClose={guide.close}
+        note={challenge.timed && open ? 'The timer keeps running while you read this.' : undefined}
+      />
 
       <PictureCard key={challenge.id} challenge={challenge} setCampaign={setCampaign} onReplaced={(id) => navigate(paths.crossing(c.id, id), { replace: true })} />
 

@@ -164,3 +164,13 @@ export const fishingClips = {
   female: { cast: alexCast, lift: alexLift, liftEmpty: alexLiftEmpty },
   male: { cast: finnCast, lift: finnLift, liftEmpty: finnLiftEmpty },
 } as const;
+
+/**
+ * Sample videos for the "How to play" guides (3 Dec 2026), recorded from the game. undefined = no clip yet
+ * (the guide still shows its steps).
+ */
+export const guideVideos: Record<'feeding' | 'crossing' | 'swim', string | undefined> = {
+  feeding: undefined,
+  crossing: undefined,
+  swim: undefined,
+};

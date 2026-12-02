@@ -1,10 +1,13 @@
 // River swim (1 Dec 2026): the runner between crossings. Shown full screen when the player sets off on a
 // route and after each cleared crossing; when the explorer reaches the sunken wreck, onArrive runs and the
 // page asks the server for the next counting crossing (so the server's timer only starts at the wreck).
+// Rules v2.10 (3 Dec 2026): each level is ONE swim. onArrive says how it ended: 'swam' (the player steered
+// the whole way: the level clears with no picture) or 'assisted' (Skip swim, Calm swim or reduced motion:
+// one counting picture at the end instead, so nobody clears a level without playing it).
 //
 // The explorer, the boat, rocks, logs and branches are painted sprites (sprites.ts); the rest is drawn.
 // LOOKS ONLY: hits slow the explorer down for a moment and nothing else. Coins, hearts, points and
-// progress are still decided by the server at each crossing. Players can always skip the swim, or turn
+// progress are decided by the server (danger checks, the end of the swim). Players can always skip the swim, or turn
 // on "Calm swim" to let the explorer steer by themselves. With reduced motion there is no runner at all,
 // just a short card and a Continue button.
 //
@@ -21,6 +24,7 @@ import { loadRiverPlate, loadRiverTextures, loadSwimSprites } from '../../game/s
 import { newActionKey } from '../../services/apiClient.ts';
 import { crossingApi } from '../../services/gameApi.ts';
 import { DangerCheck } from './DangerCheck.tsx';
+import { HowToPlayButton, HowToPlayDialog, useGuide } from './HowToPlay.tsx';
 import { prefersReducedMotion } from './NetCastAnimation.tsx';
 import '../../styles/components/river-swim.css';
 
@@ -31,7 +35,8 @@ type Props = {
   leg: number;
   legs: number;
   weather?: WeatherKind | null;
-  onArrive: () => void;
+  /** 'swam': steered the whole way themselves. 'assisted': skipped, Calm swim or reduced motion. */
+  onArrive: (how: 'swam' | 'assisted') => void;
   /**
    * Danger checks (rules v2.6): when set, hitting a danger opens a Fish API counting picture from the
    * server (both right = escape, otherwise -1 heart). Only during an expedition.
@@ -111,12 +116,13 @@ function CalmCard({ regionId, leg, legs, onArrive }: Props) {
       <div className="panel swim__card">
         <p className="eyebrow">{region.name}</p>
         <h2 id="swim-title" className="swim__card-title">
-          {boat ? 'You row on to the next wreck.' : 'You swim on to the next wreck.'}
+          {boat ? 'You row on to the sunken boat.' : 'You swim on to the sunken boat.'}
         </h2>
         <p className="swim__card-text">
-          Crossing {leg} of {legs} is waiting at a sunken boat. Get ready to count the fish and the treasure chests.
+          {legs > 1 ? `Crossing ${leg} of ${legs} is waiting at a sunken boat. ` : 'One counting picture is waiting at a sunken boat. '}
+          Count the fish and the treasure chests to clear the level.
         </p>
-        <button ref={button} type="button" className="btn btn-primary" onClick={onArrive}>
+        <button ref={button} type="button" className="btn btn-primary" onClick={() => onArrive('assisted')}>
           Continue
         </button>
       </div>
@@ -136,6 +142,9 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
   const phaseRef = useRef<Phase>('ready');
   const calmRef = useRef(readCalm());
   const arrivedRef = useRef(false);
+  // Rules v2.10: set once the player skips or lets Calm swim steer; the level then ends with a picture.
+  const assistedRef = useRef(false);
+  const [assisted, setAssisted] = useState(false);
   // The page's callback can change on every render; the frame loop must not restart because of it.
   const onArriveRef = useRef(onArrive);
   onArriveRef.current = onArrive;
@@ -147,6 +156,8 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
 
   const [phase, setPhaseState] = useState<Phase>('ready');
   const [count, setCount] = useState(3);
+  // How to play (3 Dec 2026): opens by itself the first time; the countdown waits while it is open.
+  const guide = useGuide('swim');
   const [calm, setCalm] = useState(calmRef.current);
   const [hud, setHud] = useState({ progress: 0, hits: 0, dodges: 0 });
   const [bump, setBump] = useState(0);
@@ -172,14 +183,18 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
     if (newBest) saveBest(regionId, seconds);
     setFinishCard({ seconds, best, newBest });
     setPhase('arrived');
-    setAnnounce(`You reached the wreck in ${seconds.toFixed(1)} seconds. Crossing ${leg} of ${legs} is next.`);
-    autoRef.current = window.setTimeout(() => onArriveRef.current(), ARRIVE_AUTO_MS);
+    setAnnounce(
+      assistedRef.current
+        ? `You reached the sunken boat in ${seconds.toFixed(1)} seconds. Count the fish and chests to clear the level.`
+        : `You reached the end in ${seconds.toFixed(1)} seconds. Level cleared!`,
+    );
+    autoRef.current = window.setTimeout(() => onArriveRef.current(assistedRef.current ? 'assisted' : 'swam'), ARRIVE_AUTO_MS);
   }, [leg, legs, regionId, setPhase]);
 
   const goOn = useCallback(() => {
     if (autoRef.current !== null) window.clearTimeout(autoRef.current);
     autoRef.current = null;
-    onArriveRef.current();
+    onArriveRef.current(assistedRef.current ? 'assisted' : 'swam');
   }, []);
   useEffect(() => () => {
     if (autoRef.current !== null) window.clearTimeout(autoRef.current);
@@ -217,10 +232,19 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
     else setPhase('swim');
   };
 
+  /** Rules v2.10: once the swim is skipped or Calm swim steers, the level ends with a counting picture. */
+  const markAssisted = useCallback(() => {
+    assistedRef.current = true;
+    setAssisted(true);
+  }, []);
+  const markAssistedRef = useRef(markAssisted);
+  markAssistedRef.current = markAssisted;
+
   const skip = useCallback(() => {
+    assistedRef.current = true;
     if (arrivedRef.current) return;
     arrivedRef.current = true;
-    onArriveRef.current();
+    onArriveRef.current('assisted');
   }, []);
 
   // Set up the river, the drawing and the frame loop.
@@ -257,6 +281,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
           const wanted = inputRef.current;
           inputRef.current = {};
           const input = calmRef.current ? { ...autoInput(st), ...wanted } : wanted;
+          if (calmRef.current && !assistedRef.current) markAssistedRef.current();
           for (const e of stepSwim(st, config, dt, input)) {
             if (e.type === 'hit') {
               renderer.splash(true);
@@ -289,14 +314,14 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
 
   // 3, 2, 1, swim!
   useEffect(() => {
-    if (phase !== 'ready') return;
+    if (phase !== 'ready' || guide.open) return;
     if (count === 0) {
       setPhase('swim');
       return;
     }
     const id = window.setTimeout(() => setCount((c) => c - 1), 650);
     return () => window.clearTimeout(id);
-  }, [phase, count, setPhase]);
+  }, [phase, count, setPhase, guide.open]);
 
   // Keyboard.
   useEffect(() => {
@@ -387,7 +412,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
         <div className="swim__where">
           <p className="eyebrow swim__eyebrow">{region.name}</p>
           <h2 id="swim-title" className="swim__title">
-            {boat ? 'Row' : 'Swim'} to crossing {leg} of {legs}
+            {legs > 1 ? `${boat ? 'Row' : 'Swim'} to crossing ${leg} of ${legs}` : `${boat ? 'Row' : 'Swim'} to the end`}
           </h2>
           <div className="swim__progress" role="progressbar" aria-label="Distance to the wreck" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
             <span className="swim__progress-fill" style={{ width: `${pct}%` }} />
@@ -400,6 +425,12 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
           </p>
         </div>
         <div className="swim__tools">
+          <HowToPlayButton
+            onClick={() => {
+              if (phaseRef.current === 'swim') setPhase('paused'); // never lose ground while reading
+              guide.show();
+            }}
+          />
           <p className="swim__stats">
             {danger && (
               <span className="swim__hearts" aria-label={`Hearts ${danger.hearts} of ${MAX_HEARTS}`}>
@@ -426,7 +457,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
         <div className="swim__center" aria-hidden="true">
           <div className="swim__titlecard">
             <p className="eyebrow swim__eyebrow">
-              {boat ? 'Row' : 'Swim'} · crossing {leg} of {legs}
+              {legs > 1 ? `${boat ? 'Row' : 'Swim'} · crossing ${leg} of ${legs}` : `${boat ? 'Row' : 'Swim'} · one stage`}
             </p>
             <p className="swim__region">{region.name}</p>
             <p className="swim__tagline">{look.tagline}</p>
@@ -434,7 +465,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
           <p className="swim__count">{count > 0 ? count : boat ? 'Row!' : 'Swim!'}</p>
           <p className="swim__help">
             ← → change lane · ↑ {jumpWord.toLowerCase()} over logs · ↓ {diveWord.toLowerCase()} under branches
-            {danger ? ' · hit a danger and you must count to escape' : ''}
+            {danger ? ' · hit a danger and you must count to escape · reach the end to clear the level' : ''}
           </p>
         </div>
       )}
@@ -452,7 +483,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
                 Resume
               </button>
               <button type="button" className="btn btn-secondary" onClick={skip}>
-                Skip to the wreck
+                {legs > 1 ? 'Skip to the wreck' : 'Skip (count a picture instead)'}
               </button>
             </div>
           </div>
@@ -461,7 +492,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
       {phase === 'arrived' && finishCard && (
         <div className="swim__center">
           <div className="swim__finish" role="status">
-            <p className="swim__arrived">Sunken boat reached!</p>
+            <p className="swim__arrived">{assisted || legs > 1 ? 'Sunken boat reached!' : 'You made it across!'}</p>
             <dl className="swim__results">
               <div>
                 <dt>Time</dt>
@@ -481,7 +512,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
               </div>
             </dl>
             <button type="button" className="btn btn-primary" onClick={goOn} autoFocus>
-              Count the treasure →
+              {assisted || legs > 1 ? 'Count the treasure →' : 'Claim the level →'}
             </button>
           </div>
         </div>
@@ -493,6 +524,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
           </p>
         </div>
       )}
+      <HowToPlayDialog id="swim" open={guide.open} onClose={guide.close} />
       {phase === 'hazard' && hazard && danger && (
         <DangerCheck
           key={hazard.hazard.id}

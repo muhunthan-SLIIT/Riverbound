@@ -7,13 +7,18 @@ export function notFoundRoute(_req: Request, res: Response): void {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'This address does not exist.' } });
 }
 
-export function errorHandler(error: unknown, _req: Request, res: Response, _next: NextFunction): void {
+export function errorHandler(error: unknown, req: Request, res: Response, _next: NextFunction): void {
   if (error instanceof AppError) {
     res.status(error.status).json({ error: { code: error.code, message: error.message } });
     return;
   }
   // Body was not valid JSON.
   if (typeof error === 'object' && error !== null && (error as { type?: unknown }).type === 'entity.parse.failed') {
+    // JSON-RPC answers broken JSON in its own standard format (-32700 Parse error).
+    if (req.path === '/api/rpc') {
+      res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+      return;
+    }
     res.status(400).json({ error: { code: 'VALIDATION', message: 'Request body is not valid JSON.' } });
     return;
   }

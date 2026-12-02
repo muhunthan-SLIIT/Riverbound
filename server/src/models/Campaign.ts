@@ -58,6 +58,8 @@ export interface ICampaign {
     // Danger checks (rules v2.6): how many in the current swim (reset at each crossing), and the open one.
     hazardsThisLeg: number;
     hazardId: Types.ObjectId | null;
+    // Rules v2.10: when the trip set off, so a finished swim reported impossibly fast is refused. null on older trips.
+    startedAt: Date | null;
   } | null;
   regionResults: {
     regionId: RegionId;
@@ -78,12 +80,12 @@ export interface ICampaign {
   updatedAt: Date;
 }
 
-export type CrossingLog = { index: number; result: 'perfect' | 'partial'; coins: number; points: number; alreadyRewarded: boolean };
+export type CrossingLog = { index: number; result: 'perfect' | 'partial' | 'swim'; coins: number; points: number; alreadyRewarded: boolean };
 
 const crossingLogSchema = new Schema<CrossingLog>(
   {
     index: { type: Number, required: true, min: 0 },
-    result: { type: String, enum: ['perfect', 'partial'], required: true },
+    result: { type: String, enum: ['perfect', 'partial', 'swim'], required: true },
     coins: { type: Number, required: true, min: 0 },
     points: { type: Number, required: true, min: 0 },
     alreadyRewarded: { type: Boolean, default: false },
@@ -150,6 +152,7 @@ const campaignSchema = new Schema<ICampaign>(
           weather: { type: Schema.Types.Mixed, default: null },
           hazardsThisLeg: { type: Number, default: 0, min: 0 },
           hazardId: { type: Schema.Types.ObjectId, ref: 'Challenge', default: null },
+          startedAt: { type: Date, default: null },
         },
         { _id: false },
       ),

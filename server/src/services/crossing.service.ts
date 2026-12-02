@@ -11,6 +11,8 @@ import {
   COMPANIONS,
   MAX_HEARTS,
   MIN_HEARTS_TO_LEAVE,
+  MIN_SWIM_SECONDS,
+  POINTS_SWIM_CLEAR,
   POINTS_PER_HEART_REGION_BONUS,
   REGIONS,
   getRegion,
@@ -25,6 +27,7 @@ import {
   type CrossingChallengeDTO,
   type RegionId,
   type RouteStart,
+  type SwimFinishResult,
 } from '@riverbound/shared';
 import { Challenge, Content, type CampaignDoc, type ChallengeDoc, type ContentDoc } from '../models/index.ts';
 import { AppError, badRequest, conflict, notFound } from '../utils/errors.ts';
@@ -145,7 +148,7 @@ export async function startRoute(
     c.state = 'crossing';
     // The weather is fixed now, so it cannot change in the middle of the trip (it also sets the timer).
     const weather = await getRegionWeather(regionId, clock(), session);
-    c.expedition = { regionId, encounterIndex: 0, timed, medicUsed: false, log: [], weather, hazardsThisLeg: 0, hazardId: null };
+    c.expedition = { regionId, encounterIndex: 0, timed, medicUsed: false, log: [], weather, hazardsThisLeg: 0, hazardId: null, startedAt: clock() };
     if (swimFirst) {
       c.activeChallengeId = null;
       await c.save({ session });
@@ -175,6 +178,57 @@ export async function nextCrossing(campaignId: Types.ObjectId, ownerId: Types.Ob
     const { challenge, content } = await issueCrossing(c, session, clock());
     await c.save({ session });
     return { challenge: toCrossingChallengeDTO(challenge, content), campaign: toCampaignDTO(c) };
+  });
+}
+
+/**
+ * POST /api/campaigns/:id/route/finish (rules v2.10): the explorer steered the whole swim themselves and
+ * reached the end. The level is cleared with no counting picture: the level's coins and points are paid
+ * once, the companion joins and the heart bonus is added, exactly as when the last crossing is cleared.
+ * Dangers hit on the way were already settled by their danger checks. Refused while a danger check or a
+ * crossing picture is open, and when reported sooner than a real swim can take.
+ * (Skipping the swim, Calm swim and reduced motion use POST /route/next instead: one counting picture.)
+ */
+export async function finishSwim(campaignId: Types.ObjectId, ownerId: Types.ObjectId, key: string, clock: Clock = systemClock): Promise<SwimFinishResult> {
+  return runAction({ ownerId, key, operation: 'route.finish', payload: { campaignId: campaignId.toString() } }, async (session) => {
+    const c = await loadOwnedCampaign(campaignId, ownerId, session);
+    const exp = c.expedition;
+    if (c.state !== 'crossing' || !exp) throw conflict('NO_EXPEDITION', 'You are not on an expedition.');
+    if (exp.hazardId) {
+      const open = await Challenge.findById(exp.hazardId).select('status').session(session);
+      if (open?.status === 'open') throw conflict('DANGER_OPEN', 'Finish the danger check first.');
+    }
+    if (c.activeChallengeId) {
+      const open = await Challenge.findById(c.activeChallengeId).select('status').session(session);
+      if (open?.status === 'open') throw conflict('CROSSING_OPEN', 'Finish the open crossing first.');
+    }
+    const now = clock();
+    if (!exp.startedAt || now.getTime() - exp.startedAt.getTime() < MIN_SWIM_SECONDS * 1000) {
+      throw conflict('SWIM_TOO_SHORT', 'Keep swimming: you have not reached the end yet.');
+    }
+    if (c.hearts < 1) throw conflict('NO_HEARTS', 'You have no hearts left.');
+
+    const regionId = exp.regionId;
+    const region = getRegion(regionId);
+    // Paid once per level, ever (the same promise as crossings).
+    const ek = `${regionId}:swim`;
+    const alreadyRewarded = c.rewardedEncounters.includes(ek);
+    const coinsAwarded = alreadyRewarded ? 0 : region.clearCoins;
+    const pointsAwarded = alreadyRewarded ? 0 : POINTS_SWIM_CLEAR;
+    if (!alreadyRewarded) c.rewardedEncounters.push(ek);
+    c.coins += coinsAwarded;
+    c.totals.crossingLoot += coinsAwarded;
+    c.score += pointsAwarded;
+    if (pointsAwarded > 0) c.scoreReachedAt = now;
+    exp.log.push({ index: exp.encounterIndex, result: 'swim', coins: coinsAwarded, points: pointsAwarded, alreadyRewarded });
+
+    const { regionCleared, completed } = clearRegion(c, regionId, now);
+    await c.save({ session });
+    return { coinsAwarded, pointsAwarded, regionCleared, completed, campaign: toCampaignDTO(c) };
+  }, (r) => {
+    const base = { ownerId: ownerId.toString(), campaignId: r.campaign.id };
+    gameEvents.emit('region.cleared', { ...base, ...r.regionCleared });
+    if (r.completed) gameEvents.emit('campaign.completed', { ...base, score: r.campaign.score });
   });
 }
 

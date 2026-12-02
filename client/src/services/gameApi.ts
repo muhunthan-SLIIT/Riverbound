@@ -9,6 +9,7 @@ import type {
   FeedingAnswer,
   HazardAnswerResult,
   HazardStart,
+  SwimFinishResult,
   LeaderboardDTO,
   ShareDTO,
   FeedingChallengeDTO,
@@ -94,6 +95,8 @@ export const crossingApi = {
   start: (id: string, regionId: RegionId, timed: boolean, key?: string, swimFirst = false) =>
     api.post<RouteStart>(`/campaigns/${id}/route/start`, { regionId, timed, swimFirst }, key),
   next: (id: string, key?: string) => api.post<CrossingStart>(`/campaigns/${id}/route/next`, {}, key),
+  /** Rules v2.10: a self-steered swim reached the end; the level is cleared with no counting picture. */
+  finish: (id: string, key?: string) => api.post<SwimFinishResult>(`/campaigns/${id}/route/finish`, {}, key),
   get: (challengeId: string, signal?: AbortSignal) => api.get<{ challenge: CrossingChallengeDTO }>(`/challenges/${challengeId}`, signal),
   answer: (challengeId: string, body: { fish: number; chests: number } | { timeout: true }, key?: string) =>
     api.post<CrossingAnswerResult>(`/challenges/${challengeId}/answer`, body, key),

@@ -117,6 +117,10 @@ export const gameController = {
     const { campaignId, ownerId, key } = actionIds(req, res);
     res.status(201).json(await hazard.startHazard(campaignId, ownerId, key));
   },
+  async finishSwim(req: Request, res: Response) {
+    const { campaignId, ownerId, key } = actionIds(req, res);
+    res.json(await crossing.finishSwim(campaignId, ownerId, key));
+  },
   async nextCrossing(req: Request, res: Response) {
     const { campaignId, ownerId, key } = actionIds(req, res);
     res.json(await crossing.nextCrossing(campaignId, ownerId, key));

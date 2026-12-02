@@ -25,6 +25,7 @@ export type {
   HazardAnswerResult,
   HazardDTO,
   HazardStart,
+  SwimFinishResult,
   RouteStart,
   RegionResultDTO,
   ExpeditionDTO,

@@ -29,7 +29,7 @@ function Checkpoint({ campaign: c }: { campaign: CampaignDTO }) {
     return (
       <main className="checkpoint__card checkpoint__card--empty" role="status">
         <h1 className="checkpoint__title checkpoint__title--small">No region cleared yet.</h1>
-        <p className="checkpoint__text">Clear all the crossings on a route to see its results here.</p>
+        <p className="checkpoint__text">Finish a route to see its results here.</p>
         <Link to={paths.map(c.id)} className="btn btn-primary checkpoint__primary">
           Open River Map
         </Link>
@@ -64,8 +64,8 @@ function Checkpoint({ campaign: c }: { campaign: CampaignDTO }) {
           <tbody>
             {summary.crossings.map((x) => (
               <tr key={x.index}>
-                <th scope="row">Crossing {x.index + 1}</th>
-                <td>{x.result === 'perfect' ? 'Perfect' : 'Partial'}</td>
+                <th scope="row">{x.result === 'swim' ? 'River swim' : `Crossing ${x.index + 1}`}</th>
+                <td>{x.result === 'swim' ? 'Reached the end' : x.result === 'perfect' ? 'Perfect' : 'Partial'}</td>
                 {x.alreadyRewarded ? (
                   <td colSpan={2} className="checkpoint__claimed">
                     Reward already claimed

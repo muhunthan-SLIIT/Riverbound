@@ -17,7 +17,9 @@ export type Region = {
   id: RegionId;
   name: string;
   difficulty: 'easy' | 'medium' | 'hard';
-  encounters: number;
+  encounters: number; // rules v2.10: 1 (one swim per level)
+  /** Coins for clearing the level with a self-steered swim (rules v2.10, initial balance values). */
+  clearCoins: number;
   timerSeconds: number;
   chestMax: number;
   fishMax: number;
@@ -29,10 +31,10 @@ export type Region = {
 const BASIC_KIT: ItemId[] = ['river_map', 'compass', 'swimming_goggles', 'swimming_outfit'];
 
 export const REGIONS: readonly Region[] = [
-  { id: 'shallow_bend', name: 'Shallow Bend', difficulty: 'easy', encounters: 3, timerSeconds: 45, chestMax: 4, fishMax: 12, requiredItems: BASIC_KIT, rescues: 'mira', hazards: 'Branches and stepping stones' },
-  { id: 'reed_marsh', name: 'Reed Marsh', difficulty: 'medium', encounters: 4, timerSeconds: 35, chestMax: 5, fishMax: 12, requiredItems: [...BASIC_KIT, 'life_jacket'], rescues: 'jonah', hazards: 'Fog, reeds and strong current' },
-  { id: 'rapid_gorge', name: 'Rapid Gorge', difficulty: 'hard', encounters: 5, timerSeconds: 30, chestMax: 6, fishMax: 12, requiredItems: [...BASIC_KIT, 'life_jacket', 'rescue_rope'], rescues: 'tess', hazards: 'Rocks, rapids and a broken crossing' },
-  { id: 'final_crossing', name: 'Final crossing', difficulty: 'hard', encounters: 3, timerSeconds: 30, chestMax: 6, fishMax: 12, requiredItems: [...BASIC_KIT, 'life_jacket', 'rescue_rope', 'boat'], rescues: null, hazards: 'All river hazards together' },
+  { id: 'shallow_bend', name: 'Shallow Bend', difficulty: 'easy', encounters: 1, clearCoins: 40, timerSeconds: 45, chestMax: 4, fishMax: 12, requiredItems: BASIC_KIT, rescues: 'mira', hazards: 'Branches and stepping stones' },
+  { id: 'reed_marsh', name: 'Reed Marsh', difficulty: 'medium', encounters: 1, clearCoins: 50, timerSeconds: 35, chestMax: 5, fishMax: 12, requiredItems: [...BASIC_KIT, 'life_jacket'], rescues: 'jonah', hazards: 'Fog, reeds and strong current' },
+  { id: 'rapid_gorge', name: 'Rapid Gorge', difficulty: 'hard', encounters: 1, clearCoins: 60, timerSeconds: 30, chestMax: 6, fishMax: 12, requiredItems: [...BASIC_KIT, 'life_jacket', 'rescue_rope'], rescues: 'tess', hazards: 'Rocks, rapids and a broken crossing' },
+  { id: 'final_crossing', name: 'Final crossing', difficulty: 'hard', encounters: 1, clearCoins: 60, timerSeconds: 30, chestMax: 6, fishMax: 12, requiredItems: [...BASIC_KIT, 'life_jacket', 'rescue_rope', 'boat'], rescues: null, hazards: 'All river hazards together' },
 ];
 
 export function isRegionId(value: unknown): value is RegionId {

@@ -82,6 +82,7 @@ export function buildRoutes(env: Env): Router {
 
   router.post('/campaigns/:id/route/start', g.startRoute);
   router.post('/campaigns/:id/route/next', g.nextCrossing);
+  router.post('/campaigns/:id/route/finish', g.finishSwim); // rules v2.10: a self-steered swim clears the level
   router.post('/campaigns/:id/hazard', g.startHazard);
   router.post('/campaigns/:id/companions/:companionId/use', g.useCompanion);
   router.post('/campaigns/:id/return-to-camp', g.returnToCamp);

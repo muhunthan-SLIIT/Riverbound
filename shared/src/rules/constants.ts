@@ -1,7 +1,7 @@
 // Core numbers of the Riverbound game rules (version 2.2).
 // The server is the only place that applies these rules; the client only displays them.
 
-export const RULES_VERSION = '2.9'; // 2.3: fishing tools removed; 2.4: random 1-4 catch; 2.5: feeding uses Fish API puzzles; 2.6: danger checks in the river swim; 2.7: a danger check on every hit; 2.8: timed campfire rest, trips keep current hearts; 2.9: a wrong feeding answer costs a heart
+export const RULES_VERSION = '2.10'; // 2.3: fishing tools removed; 2.4: random 1-4 catch; 2.5: feeding uses Fish API puzzles; 2.6: danger checks in the river swim; 2.7: a danger check on every hit; 2.8: timed campfire rest, trips keep current hearts; 2.9: a wrong feeding answer costs a heart; 2.10: one swim per level, no end picture after a self-steered swim
 
 export const MAX_HEARTS = 3;
 // Feeding (rules v2.5, 15 Nov 2026): you need at least 12 unfed fish to start feeding.
@@ -16,6 +16,14 @@ export const CHEST_LOOT_COINS = 10;
 export const POINTS_PERFECT = 100;
 export const POINTS_PARTIAL = 50;
 export const POINTS_PER_HEART_REGION_BONUS = 50;
+/**
+ * Rules v2.10 (3 Dec 2026): each level is one swim. Reaching the end by steering yourself clears the level
+ * with no counting picture; the level's clearCoins (regions.ts) and these points are paid once.
+ * Skipping the swim, Calm swim or reduced motion still ends with one counting picture instead.
+ */
+export const POINTS_SWIM_CLEAR = 100;
+/** The quickest real swim takes about 17 s; a finish reported sooner than this after setting off is refused. */
+export const MIN_SWIM_SECONDS = 12;
 
 export const EXPLORER_NAME_MIN = 2;
 export const EXPLORER_NAME_MAX = 30;

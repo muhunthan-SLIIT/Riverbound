@@ -42,7 +42,6 @@ export function EscapeSummaryPage() {
 
   const regionPoints = c.regionResults.reduce((sum, r) => sum + r.bonusPoints, 0);
   const encounterPoints = c.score - regionPoints;
-  const crossings = REGIONS.reduce((sum, r) => sum + r.encounters, 0);
 
   return (
     <div className="scene escape">
@@ -62,7 +61,7 @@ export function EscapeSummaryPage() {
           </p>
           <p className="escape__score">{number(c.score)}</p>
           <p className="escape__breakdown">
-            <span className="escape__label">Total score</span> · {crossings} crossings · {REGIONS.length} regions
+            <span className="escape__label">Total score</span> · {REGIONS.length} regions
             <br />
             {number(encounterPoints)} encounter + {number(regionPoints)} region points
           </p>

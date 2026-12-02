@@ -2,6 +2,8 @@
 // every row leaves a way through, the calm (auto) swim gets through cleanly, and a hit only slows you down.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { MIN_SWIM_SECONDS } from '../../shared/src/rules/constants.ts';
+import { REGIONS } from '../../shared/src/rules/regions.ts';
 import { SWIM_COURSES, autoInput, clears, createSwim, stepSwim, type SwimConfig, type SwimState } from '../src/game/swim/engine.ts';
 import { Branch, Crocodile, Log, RiverHazard, Rock, Whirlpool, hazardFor } from '../src/game/swim/hazards.ts';
 
@@ -145,4 +147,15 @@ describe('river dangers (polymorphism)', () => {
     assert.equal(clears('branch', 'dive'), true);
     assert.equal(clears('rock', 'jump'), false);
   });
+});
+
+it('rules v2.10: one swim per level, and no real swim is quicker than the server minimum', () => {
+  for (const region of REGIONS) {
+    assert.equal(region.encounters, 1);
+    assert.ok(region.clearCoins > 0);
+    const course = SWIM_COURSES[region.id];
+    // Top speed is the cruise speed plus 15 % near the end, so this is faster than any real swim.
+    const fastestSeconds = course.length / (course.speed * 1.15);
+    assert.ok(fastestSeconds > MIN_SWIM_SECONDS, `${region.id}: ${fastestSeconds.toFixed(1)} s`);
+  }
 });

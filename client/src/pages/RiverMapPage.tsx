@@ -38,7 +38,6 @@ const MARKERS: Record<RegionId, { x: number; y: number }> = {
 };
 
 const STATUS_LABEL: Record<RouteStatus, string> = { cleared: 'Cleared', available: 'Available', locked: 'Locked' };
-const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function markerSubtitle(region: Region, status: RouteStatus): string {
@@ -137,7 +136,7 @@ function RouteDetails({
   const hasCompass = owned.includes('compass');
   const previous = REGIONS[REGIONS.findIndex((r) => r.id === region.id) - 1];
 
-  const lines: string[] = [`${COUNT_WORDS[region.encounters] ?? region.encounters} crossings · ${cap(region.difficulty)}`];
+  const lines: string[] = [`One swim · ${cap(region.difficulty)}`];
   if (status === 'cleared') lines.push('Cleared. Rewards already claimed.');
   else if (status === 'locked') lines.push(`Clear ${previous?.name ?? 'the previous region'} first.`);
   else if (!hasCompass) lines.push('Buy a compass to follow the route.');
@@ -199,7 +198,7 @@ function RouteList({
           const missing = missingGear(r.id, owned);
           return (
             <li key={r.id}>
-              <strong>{r.name}</strong> — {cap(r.difficulty)}, {r.encounters} crossings, {STATUS_LABEL[status].toLowerCase()}.
+              <strong>{r.name}</strong> — {cap(r.difficulty)}, one swim, {STATUS_LABEL[status].toLowerCase()}.
               {r.rescues && ` Rescue ${COMPANIONS[r.rescues].name} (${COMPANIONS[r.rescues].role}).`}
               {status !== 'cleared' && missing.length > 0 && ` Missing: ${missing.map((m) => getShopItem(m).name.toLowerCase()).join(', ')}.`}
               {status !== 'cleared' && weather?.[r.id] && ` Weather: ${weather[r.id]?.condition}, wind ${Math.round(weather[r.id]?.windKmh ?? 0)} km/h${weather[r.id]?.source === 'backup' ? ' (backup)' : ` (live, ${weather[r.id]?.place})`}.`}{' '}

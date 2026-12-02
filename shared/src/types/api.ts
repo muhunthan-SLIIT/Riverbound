@@ -64,7 +64,7 @@ export type ExpeditionDTO = {
 
 export type CrossingLogDTO = {
   index: number; // 0-based crossing number in the region
-  result: 'perfect' | 'partial';
+  result: 'perfect' | 'partial' | 'swim'; // 'swim': cleared by a self-steered swim (rules v2.10)
   coins: number; // 0 when this crossing already paid on an earlier trip
   points: number;
   alreadyRewarded: boolean;
@@ -121,6 +121,15 @@ export type HazardDTO = {
   imageUrl: string;
   /** Correct counts: only after the check is resolved. */
   solution: { fish: number; chests: number } | null;
+};
+
+/** POST /route/finish (rules v2.10): a self-steered swim reached the end and cleared the level. */
+export type SwimFinishResult = {
+  coinsAwarded: number;
+  pointsAwarded: number;
+  regionCleared: { regionId: RegionId; companion: CompanionId | null; bonusPoints: number };
+  completed: boolean;
+  campaign: CampaignDTO;
 };
 
 export type HazardStart = { hazard: HazardDTO; campaign: CampaignDTO };

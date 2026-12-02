@@ -556,3 +556,46 @@
 :root[data-reduced-motion] .rscene__river {
   display: none;
 }
+
+/* ---------- Story intro paintings (2 Dec 2026) ---------- */
+/* Panel 1: rapids rushing towards the viewer and to the left: strong, quick streaks. */
+.rscene__river--accident {
+  -webkit-mask-image: url('../../assets/images/effects/accident-water-mask.png');
+  mask-image: url('../../assets/images/effects/accident-water-mask.png');
+  --river-angle: 158deg;
+}
+.rscene__river--accident .rscene__river-swell {
+  animation-duration: 14s;
+}
+.rscene__river--accident .rscene__river-streaks--a {
+  opacity: 0.6;
+  animation-duration: 9s;
+}
+.rscene__river--accident .rscene__river-streaks--b {
+  opacity: 0.5;
+  animation-duration: 4.5s;
+}
+/* Panel 2: still marsh water drifting slowly to the left. */
+.rscene__river--marsh {
+  -webkit-mask-image: url('../../assets/images/effects/marsh-water-mask.png');
+  mask-image: url('../../assets/images/effects/marsh-water-mask.png');
+  --river-angle: 176deg;
+}
+.rscene__river--marsh .rscene__river-streaks--a {
+  opacity: 0.28;
+  animation-duration: 40s;
+}
+.rscene__river--marsh .rscene__river-streaks--b {
+  opacity: 0.2;
+  animation-duration: 18s;
+}
+/* Panel 3: the river behind the explorer runs towards the viewer. */
+.rscene__river--trader {
+  -webkit-mask-image: url('../../assets/images/effects/trader-water-mask.png');
+  mask-image: url('../../assets/images/effects/trader-water-mask.png');
+  --river-angle: 96deg;
+}
+.rscene__river--trader .rscene__river-streaks--a {
+  opacity: 0.4;
+  animation-duration: 20s;
+}

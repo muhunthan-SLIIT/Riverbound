@@ -5,31 +5,32 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageStatus } from '../components/PageStatus.tsx';
-import { SceneBackground } from '../components/SceneBackground.tsx';
+import { AnimatedRiverScene, type SceneName } from '../components/AnimatedRiverScene.tsx';
 import { useCampaign } from '../hooks/useCampaign.ts';
 import { campaignApi } from '../services/gameApi.ts';
 import { paths } from '../routes/paths.ts';
-import type { scenes } from '../assets/art.ts';
 import '../styles/pages/story.css';
 
-type Panel = { label: string; scene: keyof typeof scenes; title: string; lines: [string, string] };
+// Each panel's painting is animated (AnimatedRiverScene, 2 Dec 2026): water flowing, plants swaying,
+// light and mist moving. With reduced motion it is shown still.
+type Panel = { label: string; scene: SceneName; title: string; lines: [string, string] };
 
 const PANELS: Panel[] = [
   {
     label: 'THE CURRENT',
-    scene: 'riverAccident',
+    scene: 'accident',
     title: 'One moment changes everything.',
     lines: ['The raft tips. The river pulls your crew apart.', 'You reach the bank, but the others are gone.'],
   },
   {
     label: 'THE CREW',
-    scene: 'reedMarsh',
+    scene: 'marsh',
     title: 'Somewhere upriver, they wait.',
     lines: ['Mira, Jonah and Tess were swept in different directions.', 'A lantern still glows on the marsh path. They survived.'],
   },
   {
     label: 'THE TRADER',
-    scene: 'mapHandover',
+    scene: 'trader',
     title: 'A friendly face at the riverbank.',
     lines: ['A trader buys fed fish and sells supplies.', 'Earn your first map, then go and find your crew.'],
   },
@@ -77,7 +78,7 @@ export function StoryIntroPage() {
     <div className="scene story">
       {/* key: restart the fade each time the panel changes */}
       <div key={panel.scene} className="story__art">
-        <SceneBackground scene={panel.scene} />
+        <AnimatedRiverScene scene={panel.scene} scrim={false} />
       </div>
 
       <main className="story__narration" aria-live="polite">

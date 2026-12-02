@@ -11,6 +11,8 @@
 //   4. glints of light on the river; on the camp painting the river also flows (17 Nov 2026): the
 //      painted water is gently warped by moving ripples, with light streaks drifting downstream
 //   5. (above the dark layer) fireflies floating and blinking, and a few leaves falling
+// Story intro (2 Dec 2026): the three story paintings (raft accident, reed marsh, the trader) use the same
+// layers, with their own water masks, lantern glows and ripples around the things floating in the river.
 // Everything uses only transform and opacity, so it stays smooth. With "reduced motion"
 // (system setting or the game's Settings) nothing moves: the scene is shown still.
 import type { CSSProperties } from 'react';
@@ -64,6 +66,8 @@ type SceneSetup = {
   /** Painting with a flowing river: masks the water and moves ripples and light over it. */
   river?: RiverName;
   extras?: ReactNode;
+  /** Daylight scenes skip the fireflies. */
+  noFireflies?: boolean;
 };
 
 const ellipse = (w: number, h: number, x: number, y: number, solid = 45) =>
@@ -155,7 +159,29 @@ function FlowingRiver({ art, river }: { art: string; river: RiverName }) {
   );
 }
 
-type RiverName = 'camp' | 'fishing';
+type RiverName = 'camp' | 'fishing' | 'accident' | 'marsh' | 'trader';
+
+/** Ripples at painting positions (%), each starting at a different moment. */
+function Ripples({ at, step = 0.8 }: { at: [number, number][]; step?: number }) {
+  return (
+    <>
+      {at.map(([x, y], i) => (
+        <span key={i} className="rscene__ripple" style={{ left: `${x}%`, top: `${y}%`, '--d': `${(-i * step).toFixed(1)}s` } as Vars} />
+      ))}
+    </>
+  );
+}
+
+/** Lantern glows at painting positions (%); every second one pulses more slowly. */
+function Lanterns({ at }: { at: [number, number][] }) {
+  return (
+    <>
+      {at.map(([x, y], i) => (
+        <div key={i} className={`rscene__light rscene__light--lantern${i % 2 ? ' rscene__light--slow' : ''}`} style={{ left: `${x}%`, top: `${y}%` }} />
+      ))}
+    </>
+  );
+}
 
 /** Ripples around the dock posts and where the explorer's hands touch the water (fishing painting). */
 function FishingExtras() {
@@ -174,7 +200,7 @@ function FishingExtras() {
   );
 }
 
-export type SceneName = 'river' | 'camp' | 'fishing';
+export type SceneName = 'river' | 'camp' | 'fishing' | 'accident' | 'marsh' | 'trader';
 
 const SCENES: Record<SceneName, SceneSetup> = {
   // The river painting: explorer and canoe on the right. Only the jungle moves, never the explorer.
@@ -234,6 +260,118 @@ const SCENES: Record<SceneName, SceneSetup> = {
     mist: true,
     river: 'fishing',
     extras: <FishingExtras />,
+  },
+  // Story panel 1: the raft tips in the rapids. Crew on the left bank and on the rocks at the right
+  // stay still; the white water rushes, and the bags bob in rings of ripples.
+  accident: {
+    art: 'riverAccident',
+    anchorX: 0.6,
+    wind: [
+      { mask: ellipse(12, 20, 10, 10, 40), origin: '10% 0%', amount: 1.6, time: 5.4, delay: 0 }, // hanging vines, top left
+      { mask: ellipse(14, 14, 90, 8, 40), origin: '90% 0%', amount: 1.3, time: 6.2, delay: -1.5 }, // canopy and vines, top right
+      { mask: ellipse(10, 12, 74, 28, 40), origin: '74% 45%', amount: 0.8, time: 5.8, delay: -2.6 }, // palms, right
+      { mask: ellipse(12, 16, 6, 84, 40), origin: '0% 100%', amount: 1.7, time: 4.6, delay: -0.9 }, // big leaves, bottom left
+      { mask: ellipse(10, 9, 36, 94, 40), origin: '36% 100%', amount: 1.5, time: 4.2, delay: -3.2 }, // ferns, bottom
+    ],
+    glints: [
+      { left: 46, top: 62, width: 36, height: 20 },
+      { left: 30, top: 80, width: 50, height: 18 },
+    ],
+    rays: { left: 40, top: -30, width: 62, height: 140, angle: 112, focus: '75% 15%' },
+    mist: true,
+    river: 'accident',
+    extras: (
+      <Ripples
+        at={[
+          [46, 76.5],
+          [48.5, 74],
+          [53.5, 83],
+          [63, 88],
+          [76, 84],
+          [80, 76.5],
+          [66.5, 76],
+        ]}
+        step={0.6}
+      />
+    ),
+  },
+  // Story panel 2: the misty marsh. Two lanterns glow on the path, the reeds sway, the water drifts slowly.
+  marsh: {
+    art: 'reedMarsh',
+    anchorX: 0.4,
+    wind: [
+      { mask: ellipse(14, 14, 14, 4, 40), origin: '14% 0%', amount: 1.4, time: 6, delay: 0 }, // hanging moss, top left
+      { mask: ellipse(12, 14, 88, 10, 40), origin: '88% 0%', amount: 1.1, time: 6.6, delay: -2 }, // moss and canopy, top right
+      { mask: ellipse(10, 18, 92, 40, 40), origin: '100% 60%', amount: 1.2, time: 5.2, delay: -1.1 }, // palms, right
+      { mask: ellipse(5, 13, 4, 88, 40), origin: '4% 100%', amount: 1.8, time: 4.4, delay: -2.8 }, // cattails, bottom left
+      { mask: ellipse(10, 18, 90, 84, 40), origin: '90% 100%', amount: 1.6, time: 4.8, delay: -0.5 }, // cattails, bottom right
+      { mask: ellipse(7, 9, 63, 56, 40), origin: '63% 64%', amount: 1.2, time: 5, delay: -3.4 }, // reeds on the island
+      { mask: ellipse(6, 10, 44, 92, 40), origin: '44% 100%', amount: 1.5, time: 4.6, delay: -1.7 }, // reeds, front
+    ],
+    glints: [
+      { left: 30, top: 74, width: 44, height: 22 },
+      { left: 70, top: 62, width: 24, height: 14 },
+    ],
+    rays: { left: 46, top: -36, width: 56, height: 140, angle: 104, focus: '72% 12%' },
+    mist: true,
+    river: 'marsh',
+    extras: (
+      <>
+        <Lanterns
+          at={[
+            [16.3, 42],
+            [35.7, 44.8],
+          ]}
+        />
+        <Ripples
+          at={[
+            [40, 92.5],
+            [64, 96],
+            [68, 79],
+            [72.5, 91.5],
+            [55, 74],
+          ]}
+          step={1.1}
+        />
+      </>
+    ),
+  },
+  // Story panel 3: the trader hands over the map. Both people stay still; the jungle sways, the river
+  // behind them sparkles, the stall's lanterns flicker. Daylight: no fireflies.
+  trader: {
+    art: 'mapHandover',
+    anchorX: 0.65,
+    wind: [
+      { mask: ellipse(16, 14, 16, 4, 40), origin: '16% 0%', amount: 1.3, time: 6, delay: 0 }, // branches and vines, top left
+      { mask: ellipse(10, 16, 6, 78, 40), origin: '0% 100%', amount: 1.7, time: 4.6, delay: -1.3 }, // big leaves, bottom left
+      { mask: ellipse(9, 12, 26, 36, 40), origin: '26% 55%', amount: 1, time: 5.4, delay: -2.4 }, // ferns, left
+      { mask: ellipse(10, 9, 46, 34, 40), origin: '46% 45%', amount: 0.6, time: 6.8, delay: -3 }, // far jungle across the river
+      { mask: ellipse(7, 8, 42, 80, 40), origin: '42% 92%', amount: 1.6, time: 4.4, delay: -0.7 }, // plant by the path
+    ],
+    glints: [{ left: 33, top: 50, width: 20, height: 16 }],
+    rays: { left: 30, top: -40, width: 50, height: 130, angle: 98, focus: '58% 5%' },
+    mist: false,
+    river: 'trader',
+    noFireflies: true,
+    extras: (
+      <>
+        <Lanterns
+          at={[
+            [68.6, 34],
+            [90.3, 15],
+            [94.6, 24],
+            [95, 65],
+          ]}
+        />
+        <Ripples
+          at={[
+            [41, 66],
+            [53, 73.5],
+          ]}
+          step={1.4}
+        />
+      </>
+    ),
   },
 };
 
@@ -304,7 +442,7 @@ export function AnimatedRiverScene({ scene = 'river', scrim = true, still = fals
       {scrim && <div className={`scene__scrim rscene__scrim${scrim === 'even' ? ' rscene__scrim--even' : ''}`} aria-hidden="true" />}
 
       <div className="rscene__fx" aria-hidden="true">
-        {FIREFLIES.map((f, i) => (
+        {!setup.noFireflies && FIREFLIES.map((f, i) => (
           <span
             key={`f${i}`}
             className="rscene__firefly"

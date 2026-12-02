@@ -5,6 +5,8 @@
 // Selecting a marker only shows information. It never starts a crossing or spends anything.
 // "Accessible route list" shows the same routes as plain text (spec: text equivalent for the map).
 // Each route also shows its river weather (Open-Meteo live weather from a real river place, or a labelled backup).
+// Weather sky (2 Dec 2026): selecting a level changes the light and sky over the whole map to that level's
+// weather (sun, clouds, fog, drizzle, rain or storm with lightning), cross-fading between levels (MapWeatherSky).
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -20,6 +22,7 @@ import {
   type RouteStatus,
 } from '@riverbound/shared';
 import { GameLayout } from '../components/game/GameLayout.tsx';
+import { MapWeatherSky } from '../components/game/MapWeatherSky.tsx';
 import { WeatherLine, WeatherSummary } from '../components/game/RiverWeather.tsx';
 import { useRegionWeather } from '../hooks/useRegionWeather.ts';
 import { SpriteIcon } from '../components/SpriteIcon.tsx';
@@ -77,6 +80,7 @@ function MapContent({ campaign: c }: { campaign: CampaignDTO }) {
 
   return (
     <main className="rivermap__main">
+      <MapWeatherSky weather={weather?.[region.id]} />
       <div className="rivermap__title-card">
         <h1 className="rivermap__title">The river remembers</h1>
       </div>

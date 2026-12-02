@@ -248,3 +248,66 @@
     width: 100%;
   }
 }
+
+/* ---------- Sell fed fish inside the Shop (3 Dec 2026; the Inventory page was removed) ---------- */
+.sell--compact {
+  min-height: 0;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+.sell--compact .sell__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.sell--compact .sell__title {
+  font-size: 24px;
+}
+.sell__stock {
+  margin: 0;
+  color: var(--color-wood);
+  font-size: 16px;
+}
+.sell__stock strong {
+  color: var(--color-ink);
+}
+.sell--compact .sell__row {
+  margin-top: var(--space-3);
+  gap: var(--space-3) var(--space-4);
+}
+.sell--compact .stepper {
+  width: 200px;
+  height: 48px;
+  grid-template-columns: 48px 1fr 48px;
+}
+.sell--compact .stepper__btn,
+.sell--compact .stepper__value {
+  font-size: 22px;
+}
+.sell--compact .sell__formula {
+  font-size: 18px;
+}
+.sell--compact .sell__actions {
+  margin-top: 0;
+  margin-left: auto;
+  gap: var(--space-3);
+}
+.sell--compact .sell__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+  font-size: 16px;
+}
+.sell--compact .sell__blocked {
+  margin-top: var(--space-2);
+}
+/* Links on the cream sell card: dark green, readable on paper. */
+.sell--compact .btn-link {
+  color: var(--color-forest);
+  font-weight: 600;
+  text-decoration: underline;
+}

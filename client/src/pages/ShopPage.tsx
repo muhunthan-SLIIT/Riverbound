@@ -14,6 +14,7 @@ import { useToast } from '../hooks/useToast.ts';
 import { ApiError, newActionKey } from '../services/apiClient.ts';
 import { campApi, campaignApi } from '../services/gameApi.ts';
 import { paths } from '../routes/paths.ts';
+import { SellFish } from '../components/game/SellFish.tsx';
 import '../styles/pages/inventory.css';
 import '../styles/pages/shop.css';
 
@@ -116,15 +117,14 @@ function ShopContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setC
               <br />
               Compass second · {getShopItem('compass').price} coins
             </p>
-            <Link to={paths.inventory(c.id)} className="btn btn-link shop__sell-link">
-              Sell Fed Fish
-            </Link>
           </aside>
 
           <section className="shop__shelf-wrap" aria-labelledby="shelf-title">
             <h2 id="shelf-title" className="visually-hidden">
               Equipment shelf
             </h2>
+            {/* Selling fed fish lives here since the Inventory page was removed (3 Dec 2026). */}
+            <SellFish campaign={c} setCampaign={setCampaign} onMessage={(text, kind) => show(text, kind)} />
             {blocked && <p className="shop__blocked">Finish your feeding batch before trading.</p>}
             <ul className="shop__shelf">
               {SHOP_ITEMS.map((shopItem) => {

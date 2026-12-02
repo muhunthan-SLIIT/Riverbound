@@ -223,3 +223,22 @@
     font-size: 14px;
   }
 }
+
+/* ---------- Sell card inside the shelf box (3 Dec 2026) ----------
+   The Sell card sits on top and the item list takes only the space that is left, scrolling inside it,
+   so no card can spill out of the box (the list used to be 100% of the box AND pushed down by the card). */
+.shop__shelf-wrap {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.shop__shelf-wrap > .sell--compact {
+  flex: none;
+  margin: 0;
+  border-radius: 20px 20px 0 0;
+}
+.shop__shelf-wrap > .shop__shelf {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}

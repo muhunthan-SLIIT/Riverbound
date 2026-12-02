@@ -1,5 +1,5 @@
 // The page map of the game. Each URL shows one page component.
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './routes/ProtectedRoute.tsx';
 import { SplashPage } from './pages/SplashPage.tsx';
 import { WelcomePage } from './pages/WelcomePage.tsx';
@@ -13,7 +13,6 @@ import { CampPage } from './pages/CampPage.tsx';
 import { FishingPage } from './pages/FishingPage.tsx';
 import { FishPenPage } from './pages/FishPenPage.tsx';
 import { FeedingChallengePage } from './pages/FeedingChallengePage.tsx';
-import { InventoryPage } from './pages/InventoryPage.tsx';
 import { ShopPage } from './pages/ShopPage.tsx';
 import { EquipmentPage } from './pages/EquipmentPage.tsx';
 import { RiverMapPage } from './pages/RiverMapPage.tsx';
@@ -52,7 +51,8 @@ export function App() {
           <Route path="fishing" element={<FishingPage />} />
           <Route path="feeding" element={<FishPenPage />} />
           <Route path="feeding/:batchId" element={<FeedingChallengePage />} />
-          <Route path="inventory" element={<InventoryPage />} />
+          {/* The old Inventory page (removed 3 Dec 2026): selling is in the Shop now. */}
+          <Route path="inventory" element={<Navigate to="../shop" replace />} />
           <Route path="shop" element={<ShopPage />} />
           <Route path="equipment" element={<EquipmentPage />} />
           <Route path="map" element={<RiverMapPage />} />

@@ -20,6 +20,7 @@ import {
 import { items } from '../assets/art.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { GameLayout } from '../components/game/GameLayout.tsx';
+import { HowToPlayButton, HowToPlayDialog, useGuide } from '../components/game/HowToPlay.tsx';
 import { SpriteIcon } from '../components/SpriteIcon.tsx';
 import { useSound } from '../hooks/SoundContext.tsx';
 import { ApiError, newActionKey } from '../services/apiClient.ts';
@@ -52,6 +53,8 @@ export function FeedingChallengePage() {
 }
 
 function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampaign: (c: CampaignDTO) => void }) {
+  // How to play (3 Dec 2026): opens by itself the first time (feeding has no timer).
+  const guide = useGuide('feeding');
   const navigate = useNavigate();
   const { batchId: urlBatchId } = useParams();
   const { play } = useSound();
@@ -151,8 +154,8 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
       <div className="feed__status" role="status">
         <p>This feeding batch is finished. Your fish are safe.</p>
         <div className="feed__status-actions">
-          <Link to={paths.inventory(c.id)} className="btn btn-primary">
-            Go to inventory
+          <Link to={paths.shop(c.id)} className="btn btn-primary">
+            Go to the shop
           </Link>
           <Link to={paths.feeding(c.id)} className="btn btn-secondary">
             Back to the fish pen
@@ -175,6 +178,7 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
           Feeding maths · {difficulty} · {copy.tag}
         </p>
         <h1 className="feed__title">{correct ? `${q.params.fish} happy fish!` : copy.title}</h1>
+        {!correct && <HowToPlayButton onClick={guide.show} className="feed__howto" />}
 
         <section className="feed__card" aria-labelledby="batch-label">
           <div className="feed__batch">
@@ -254,6 +258,8 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
           {c.hearts} / {MAX_HEARTS}).
         </p>
       </footer>
+
+      <HowToPlayDialog id="feeding" open={guide.open} onClose={guide.close} />
 
       <ConfirmDialog
         open={exitOpen}
@@ -396,7 +402,7 @@ function RewardPanel({ result, campaignId }: { result: FeedingAnswerResponse; ca
         <p className="feed__coins">+{result.coinsAwarded} coins</p>
         <p className="feed__result-text">{result.challenge.question.params.fish} fish ready to sell at 10 coins each.</p>
         <div className="feed__result-actions">
-          <Link to={paths.inventory(campaignId)} className="btn btn-primary">
+          <Link to={paths.shop(campaignId)} className="btn btn-primary">
             Sell fed fish
           </Link>
           <Link to={paths.fishing(campaignId)} className="btn btn-secondary">

@@ -9,7 +9,6 @@ const ITEMS: Item[] = [
   { label: 'Camp', to: paths.camp },
   { label: 'Fishing', to: paths.fishing },
   { label: 'Feeding', to: paths.feeding },
-  { label: 'Inventory', to: paths.inventory },
   { label: 'Shop', to: paths.shop },
   { label: 'Equipment', to: paths.equipment },
   { label: 'River Map', to: paths.map },

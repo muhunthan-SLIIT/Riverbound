@@ -15,7 +15,6 @@ export const paths = {
   fishing: (id: string) => `/campaigns/${id}/fishing`,
   feeding: (id: string) => `/campaigns/${id}/feeding`,
   feedingBatch: (id: string, batchId: string) => `/campaigns/${id}/feeding/${batchId}`,
-  inventory: (id: string) => `/campaigns/${id}/inventory`,
   shop: (id: string) => `/campaigns/${id}/shop`,
   equipment: (id: string) => `/campaigns/${id}/equipment`,
   map: (id: string) => `/campaigns/${id}/map`,

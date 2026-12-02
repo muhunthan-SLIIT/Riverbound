@@ -1,6 +1,12 @@
 // Page 25: Help, Rules & Credits (Figma node 18:560). Open to everyone, signed in or not.
 // The numbers (prices, rewards, timers) come from the shared game rules, so this guide
 // always matches what the server actually does.
+//
+// Cookies & privacy (3 Dec 2026, UK PECR / ICO guidance): lists everything Riverbound stores on the
+// player's device. Today all of it is strictly necessary (sign-in, security) or a setting the player chose,
+// so no consent banner is needed. RULE: before adding analytics, advertising or any other tracking,
+// add a consent banner first, and update this section and docs/privacy-and-cookies.md.
+import { useEffect } from 'react';
 import {
   CHEST_LOOT_COINS,
   FEED_MIN_UNFED,
@@ -71,6 +77,12 @@ const SECTIONS: { title: string; lines: string[] }[] = [
 ];
 
 export function HelpPage() {
+  // Links such as /help#privacy open the page at that section.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
   return (
     <AccountFrame scene="expeditionMap" className="help">
       {() => (
@@ -100,6 +112,38 @@ export function HelpPage() {
             timer. A picture that is really broken is replaced with no penalty.
           </p>
 
+          <section id="privacy" className="help__credits help__privacy" aria-labelledby="privacy-title">
+            <h2 id="privacy-title" className="help__heading">
+              Cookies &amp; privacy
+            </h2>
+            <p className="help__line">Riverbound stores only what it needs to run the game. There are no advertising, analytics or tracking cookies.</p>
+            <ul>
+              <li>
+                <strong>Sign-in cookie:</strong> keeps you logged in. It cannot be read by scripts on the page, it is removed when you sign out, and
+                it expires after 7 days.
+              </li>
+              <li>
+                <strong>Google sign-in cookie</strong> (only if you choose Google): a security check during sign-in, deleted after 10 minutes.
+              </li>
+              <li>
+                <strong>Settings in your browser</strong> (local storage): sound on or off and volume, reduced motion, calm swim mode and your best swim
+                times. You can clear them at any time in your browser settings.
+              </li>
+              <li>
+                <strong>Your account:</strong> we keep your email address, explorer name and a scrambled (hashed) password, never the password
+                itself, plus your saved journey. They are used only to run your account and are never shared or sold.
+              </li>
+              <li>
+                Fonts are served by Riverbound itself, so your browser does not contact Google Fonts. River pictures and weather are fetched by our
+                server, not by your browser.
+              </li>
+            </ul>
+            <p className="help__line">
+              Under the UK rules on cookies (PECR, guided by the ICO), sign-in and security cookies and settings you choose yourself do not need a
+              consent banner. If Riverbound ever adds analytics or advertising, it will ask for your consent first.
+            </p>
+          </section>
+
           <section id="credits" className="help__credits" aria-labelledby="credits-title">
             <h2 id="credits-title" className="help__heading">
               Credits
@@ -118,7 +162,7 @@ export function HelpPage() {
                 Nile at Aswan (easy), the Atrato at Quibdó (medium), the Zambezi at Victoria Falls (hard) and the Catatumbo at Lake Maracaibo
                 (final). When the live weather does not fit a level, the game shows a backup and says so.
               </li>
-              <li>Fonts: Fraunces and Inter, from Google Fonts (SIL Open Font License).</li>
+              <li>Fonts: Fraunces and Inter (SIL Open Font License 1.1), served from Riverbound's own server.</li>
               <li>Artwork: provisional illustrations from the Riverbound Figma design.</li>
               <li>Riverbound by Ulaganesan Muhunthan (UOB 2541667), Distributed Service Architecture.</li>
             </ul>

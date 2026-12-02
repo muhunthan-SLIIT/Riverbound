@@ -1,5 +1,6 @@
 // Entry point: starts React, the router and the session provider.
 // Base styles load FIRST, so page and component styles can override them.
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import { StrictMode } from 'react';

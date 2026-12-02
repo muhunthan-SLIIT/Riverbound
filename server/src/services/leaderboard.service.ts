@@ -7,11 +7,28 @@ import type { Types } from 'mongoose';
 import { LEADERBOARD_SIZE, perfectRate, rankLeaderboard, type LeaderboardDTO, type LeaderboardEntryDTO } from '@riverbound/shared';
 import { Campaign } from '../models/index.ts';
 
-export async function getLeaderboard(viewerId: Types.ObjectId): Promise<LeaderboardDTO> {
+// Cache (3 Dec 2026): finished journeys only change when someone completes the game, so the list is kept
+// in memory and cleared by the 'campaign.completed' domain event (events/listeners.ts). The leaderboard
+// never needs to know which code finished a journey. A 5-minute limit also covers changes made outside
+// this server (e.g. the worker removing ended guest journeys).
+const CACHE_MS = 5 * 60_000;
+function loadFinished() {
   // Finished journeys only. The { state, score } index serves this query.
-  const finished = await Campaign.find({ state: 'completed' })
-    .select('owner character characterName score stats scoreReachedAt updatedAt')
-    .lean();
+  return Campaign.find({ state: 'completed' }).select('owner character characterName score stats scoreReachedAt updatedAt').lean();
+}
+let cache: { rows: Awaited<ReturnType<typeof loadFinished>>; at: number } | null = null;
+
+export function clearLeaderboardCache(): void {
+  cache = null;
+}
+
+async function finishedJourneys() {
+  if (!cache || Date.now() - cache.at > CACHE_MS) cache = { rows: await loadFinished(), at: Date.now() };
+  return cache.rows;
+}
+
+export async function getLeaderboard(viewerId: Types.ObjectId): Promise<LeaderboardDTO> {
+  const finished = await finishedJourneys();
 
   const ranked = rankLeaderboard(
     finished.map((c) => {

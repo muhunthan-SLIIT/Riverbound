@@ -38,6 +38,7 @@ export function crossingSeconds(regionSeconds: number, weather: { timerPenaltySe
 import { runAction } from './action.service.ts';
 import { assertAtCampAndFree, loadOwnedCampaign } from './campaign.service.ts';
 import { toCampaignDTO, toCrossingChallengeDTO } from './dto.ts';
+import { gameEvents } from '../events/gameEvents.ts';
 
 /** Extra seconds allowed for network delay before a timed answer counts as late. */
 const DEADLINE_GRACE_MS = 2000;
@@ -333,7 +334,17 @@ export async function answerCrossing(
       challenge: toCrossingChallengeDTO(ch, content),
       campaign: toCampaignDTO(c),
     };
-  });
+  }, (result) => publishCrossingEvents(ownerId, result));
+}
+
+/** Domain events for a saved crossing answer (Observer pattern: listeners in events/listeners.ts). */
+function publishCrossingEvents(ownerId: Types.ObjectId, r: CrossingAnswerResult): void {
+  const base = { ownerId: ownerId.toString(), campaignId: r.campaign.id };
+  const regionId = r.challenge.regionId;
+  gameEvents.emit('crossing.answered', { ...base, regionId, result: r.result, coins: r.coinsAwarded, points: r.pointsAwarded, heartsLost: r.heartsLost });
+  if (r.failed) gameEvents.emit('expedition.failed', { ...base, regionId, cause: 'crossing' });
+  if (r.regionCleared) gameEvents.emit('region.cleared', { ...base, ...r.regionCleared });
+  if (r.completed) gameEvents.emit('campaign.completed', { ...base, score: r.campaign.score });
 }
 
 // ---------------------------------------------------------------- replacement

@@ -14,6 +14,7 @@ import {
   type HazardAnswerResult,
   type HazardStart,
 } from '@riverbound/shared';
+import { gameEvents } from '../events/gameEvents.ts';
 import { Challenge, Content, type ChallengeDoc } from '../models/index.ts';
 import { AppError, badRequest, conflict, notFound } from '../utils/errors.ts';
 import { looksLikeImage } from '../utils/image.ts';
@@ -137,6 +138,11 @@ export async function answerHazard(challengeId: Types.ObjectId, ownerId: Types.O
       hazard: toHazardDTO(ch, content),
       campaign: toCampaignDTO(c),
     };
+  }, (r) => {
+    // Domain events, published after the save (Observer pattern: listeners in events/listeners.ts).
+    const base = { ownerId: ownerId.toString(), campaignId: r.campaign.id, regionId: r.hazard.regionId };
+    gameEvents.emit('hazard.answered', { ...base, result: r.result, heartsLost: r.heartsLost });
+    if (r.failed) gameEvents.emit('expedition.failed', { ...base, cause: 'hazard' });
   });
 }
 

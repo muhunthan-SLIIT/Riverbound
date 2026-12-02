@@ -25,7 +25,12 @@ async function replay<T>(ctx: ActionContext, payloadHash: string): Promise<T | n
   return previous.response as T;
 }
 
-export async function runAction<T>(ctx: ActionContext, work: (session: ClientSession) => Promise<T>): Promise<T> {
+/**
+ * afterCommit (3 Dec 2026): runs once, only after the transaction has committed and only for a NEW action
+ * (never for a replay). Services use it to publish domain events (events/gameEvents.ts), so nothing is
+ * announced for a change that was not saved, and nothing is announced twice.
+ */
+export async function runAction<T>(ctx: ActionContext, work: (session: ClientSession) => Promise<T>, afterCommit?: (result: T) => void): Promise<T> {
   const payloadHash = sha256(JSON.stringify({ operation: ctx.operation, payload: ctx.payload }));
 
   const earlier = await replay<T>(ctx, payloadHash);
@@ -41,6 +46,14 @@ export async function runAction<T>(ctx: ActionContext, work: (session: ClientSes
       const response = JSON.parse(JSON.stringify(result)) as unknown;
       await ActionLog.create([{ owner: ctx.ownerId, key: ctx.key, operation: ctx.operation, payloadHash, response }], { session });
     });
+    if (afterCommit) {
+      try {
+        afterCommit(result as T);
+      } catch (error) {
+        // The action is already saved: a problem while announcing it must not turn into an error for the player.
+        console.error(JSON.stringify({ operation: ctx.operation, afterCommitError: error instanceof Error ? error.message : String(error) }));
+      }
+    }
     return result as T;
   } catch (error) {
     // Two identical requests at the same moment: one wins, the other returns the winner's result.

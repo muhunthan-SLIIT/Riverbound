@@ -1,9 +1,11 @@
 // Page 04: Sign In (Figma node 18:518, re-ordered at the author's request on 16 Nov 2026):
-// Continue with Google, Continue with Apple, "or", then email and password.
+// Continue with Google, Play as guest, "or", then email and password.
 // Email sign-in uses POST /api/auth/login. A wrong email or password always shows the same
 // message, so nobody can find out which emails have accounts.
 // Google sign-in is a full-page trip through the server; on failure the server sends the player
 // back here with ?error=..., which is shown as a friendly message.
+// Play as guest (3 Dec 2026): POST /api/auth/guest makes a server account with no email or password and
+// signs the player in with the usual session cookie. "Save my progress" in Settings turns it into a full account.
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { validateSignIn, type FieldErrors, type SignInInput } from '@riverbound/shared';
@@ -31,6 +33,7 @@ export function SignInPage() {
     return code ? (SOCIAL_ERRORS[code] ?? SOCIAL_ERRORS.google_failed ?? null) : null;
   });
   const [pending, setPending] = useState(false);
+  const [guestPending, setGuestPending] = useState(false);
 
   const returnTo = safeReturnPath(location.state);
   if (status === 'signed_in') return <Navigate to={returnTo} replace />;
@@ -64,6 +67,20 @@ export function SignInPage() {
     }
   };
 
+  const playAsGuest = async () => {
+    if (pending || guestPending) return;
+    setFormError(null);
+    setGuestPending(true);
+    try {
+      const { user } = await authApi.guest();
+      setUser(user);
+      navigate(paths.campaigns, { replace: true });
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Could not start a guest journey. Please try again.');
+      setGuestPending(false);
+    }
+  };
+
   return (
     <AuthLayout
       headline={['Welcome back,', 'explorer.']}
@@ -76,7 +93,7 @@ export function SignInPage() {
           {formError}
         </p>
       )}
-      <SocialSignIn />
+      <SocialSignIn guest={{ onClick: () => void playAsGuest(), pending: guestPending, disabled: pending }} />
 
       <form className="auth__form auth__form--after-social" noValidate onSubmit={submit} aria-busy={pending}>
         <TextField

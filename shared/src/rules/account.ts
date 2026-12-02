@@ -4,6 +4,16 @@ import { EXPLORER_NAME_MAX, EXPLORER_NAME_MIN, PASSWORD_MAX, PASSWORD_MIN } from
 
 export type RegisterInput = { explorerName: string; email: string; password: string; confirmPassword: string };
 export type SignInInput = { email: string; password: string };
+/** Turning a guest into a full account ("Save my progress"): the explorer name and journey are kept. */
+export type SaveGuestInput = { email: string; password: string; confirmPassword: string };
+
+// Guest play (3 Dec 2026). A guest is a real account on the server, with a session cookie like any other
+// player, but no email or password. Their journey lives on the server (so the rules stay server-side).
+// A guest cannot sign back in, so when their session ends (sign-out or GUEST_SESSION_DAYS without
+// a new sign-in) the worker deletes the account and its journey.
+export const GUEST_SESSION_DAYS = 30;
+/** Players can start at most this many guest sessions per IP address per hour. */
+export const GUEST_STARTS_PER_HOUR = 10;
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
 export const PASSWORD_HINT = `At least ${PASSWORD_MIN} characters, with letters and numbers.`;
@@ -40,6 +50,17 @@ export function validateRegister(input: RegisterInput): FieldErrors<RegisterInpu
   const email = emailError(input.email);
   const password = passwordError(input.password);
   if (name) errors.explorerName = name;
+  if (email) errors.email = email;
+  if (password) errors.password = password;
+  if (!input.confirmPassword) errors.confirmPassword = 'Type your password again.';
+  else if (input.confirmPassword !== input.password) errors.confirmPassword = 'Passwords do not match.';
+  return errors;
+}
+
+export function validateSaveGuest(input: SaveGuestInput): FieldErrors<SaveGuestInput> {
+  const errors: FieldErrors<SaveGuestInput> = {};
+  const email = emailError(input.email);
+  const password = passwordError(input.password);
   if (email) errors.email = email;
   if (password) errors.password = password;
   if (!input.confirmPassword) errors.confirmPassword = 'Type your password again.';

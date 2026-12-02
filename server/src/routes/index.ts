@@ -1,5 +1,6 @@
 // Every backend URL in one place. Read this file to see the whole API at a glance.
 import { Router } from 'express';
+import { GUEST_STARTS_PER_HOUR } from '@riverbound/shared';
 import type { Env } from '../config/env.ts';
 import { isDatabaseConnected } from '../config/db.ts';
 import { authController } from '../controllers/auth.controller.ts';
@@ -11,6 +12,7 @@ export function buildRoutes(env: Env): Router {
   const router = Router();
   const auth = authController(env);
   const authLimit = rateLimit('auth', 20, 15 * 60_000); // 20 sign-in/register tries per 15 minutes
+  const guestLimit = rateLimit('guest', GUEST_STARTS_PER_HOUR, 60 * 60_000); // so nobody can fill the database with guests
   const gameLimit = rateLimit('game', 120, 60_000); // 120 game actions per minute
 
   // Health (no sign-in needed)
@@ -25,6 +27,8 @@ export function buildRoutes(env: Env): Router {
   // Authentication
   router.post('/auth/register', authLimit, auth.register);
   router.post('/auth/login', authLimit, auth.login);
+  router.post('/auth/guest', guestLimit, auth.guest);
+  router.post('/auth/guest/save', authLimit, requireAuth, auth.saveGuest);
   router.post('/auth/logout', auth.logout);
   router.get('/auth/session', requireAuth, auth.session);
   router.get('/auth/providers', auth.providers);

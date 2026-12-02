@@ -5,6 +5,7 @@ import cron from 'node-cron';
 import { connectDatabase, disconnectDatabase } from '@riverbound/server/db';
 import '@riverbound/server/models';
 import { releaseAllLeases, runJob } from './jobs/lease.ts';
+import { cleanupGuests } from './jobs/cleanupGuests.ts';
 import { ensureLocalScenes } from './jobs/localScenes.ts';
 import { refillPuzzles } from './jobs/refillPuzzles.ts';
 import { refreshSounds } from './jobs/refreshSounds.ts';
@@ -27,6 +28,7 @@ async function main(): Promise<void> {
     soundCron: env('SOUND_CRON', '0 3 * * *'),
     weatherUrl: env('WEATHER_API_URL', OPEN_METEO_URL),
     weatherCron: env('WEATHER_CRON', '*/30 * * * *'),
+    guestCron: env('GUEST_CLEANUP_CRON', '20 4 * * *'), // once a day: remove guests whose session has ended
     timezone: env('WORKER_TIMEZONE', 'Asia/Colombo'),
     freesoundKey: process.env.FREESOUND_API_KEY || undefined,
   };
@@ -40,6 +42,7 @@ async function main(): Promise<void> {
     );
   const sounds = () => runJob('refresh-sounds', 5 * 60_000, () => refreshSounds(settings.freesoundKey));
   const weather = () => runJob('refresh-weather', 5 * 60_000, () => refreshWeather(settings.weatherUrl));
+  const guests = () => runJob('cleanup-guests', 10 * 60_000, () => cleanupGuests());
 
   // On start-up fill the pools. Locally drawn fallback scenes are only made when LOCAL_FALLBACK_SCENES=on
   // (off by default: players only ever see Fish API pictures, 2 Dec 2026).
@@ -51,8 +54,9 @@ async function main(): Promise<void> {
   cron.schedule(settings.puzzleCron, puzzles, { timezone: settings.timezone });
   cron.schedule(settings.soundCron, sounds, { timezone: settings.timezone });
   cron.schedule(settings.weatherCron, weather, { timezone: settings.timezone });
+  cron.schedule(settings.guestCron, guests, { timezone: settings.timezone });
   console.log(
-    `Worker scheduled: puzzles "${settings.puzzleCron}", sounds "${settings.soundCron}", weather "${settings.weatherCron}" (${settings.timezone}).`,
+    `Worker scheduled: puzzles "${settings.puzzleCron}", sounds "${settings.soundCron}", weather "${settings.weatherCron}", guest clean-up "${settings.guestCron}" (${settings.timezone}).`,
   );
 
   const shutdown = async () => {

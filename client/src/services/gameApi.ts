@@ -30,6 +30,10 @@ export const authApi = {
     api.post<{ user: UserDTO }>('/auth/register', body),
   login: (body: { email: string; password: string }) => api.post<{ user: UserDTO }>('/auth/login', body),
   logout: () => api.post<{ ok: true }>('/auth/logout'),
+  /** Play as guest: a server account with no email or password (rules: GUEST_SESSION_DAYS). */
+  guest: () => api.post<{ user: UserDTO }>('/auth/guest'),
+  /** Save my progress: give the signed-in guest an email and password. */
+  saveGuest: (body: { email: string; password: string; confirmPassword: string }) => api.post<{ user: UserDTO }>('/auth/guest/save', body),
   session: (signal?: AbortSignal) => api.get<{ user: UserDTO }>('/auth/session', signal),
   /** Which sign-in buttons work on this server (Google needs keys in server/.env). */
   providers: (signal?: AbortSignal) => api.get<{ google: boolean; apple: boolean }>('/auth/providers', signal),

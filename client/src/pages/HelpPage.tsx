@@ -123,6 +123,10 @@ export function HelpPage() {
                 it expires after 7 days.
               </li>
               <li>
+                <strong>Playing as a guest:</strong> uses the same sign-in cookie, for 30 days. A guest has no password, so after signing out or 30
+                days the guest journey is deleted. Use Save my progress in Settings to keep it.
+              </li>
+              <li>
                 <strong>Google sign-in cookie</strong> (only if you choose Google): a security check during sign-in, deleted after 10 minutes.
               </li>
               <li>

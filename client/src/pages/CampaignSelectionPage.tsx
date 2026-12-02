@@ -10,10 +10,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHARACTERS, MAX_HEARTS, campNameFor, type CampaignDTO } from '@riverbound/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { SignOutButton } from '../components/game/GuestAccount.tsx';
 import { Emblem } from '../components/Emblem.tsx';
 import { Portrait } from '../components/Portrait.tsx';
 import { AnimatedRiverScene } from '../components/AnimatedRiverScene.tsx';
-import { useSession } from '../hooks/SessionContext.tsx';
 import { campaignApi } from '../services/gameApi.ts';
 import { isUnfinished, resumePath } from '../routes/resume.ts';
 import { paths } from '../routes/paths.ts';
@@ -40,7 +40,6 @@ function statusBadge(c: CampaignDTO): string | null {
 
 export function CampaignSelectionPage() {
   const navigate = useNavigate();
-  const { signOut } = useSession();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [abandoning, setAbandoning] = useState(false);
@@ -87,9 +86,7 @@ export function CampaignSelectionPage() {
         <Link to={paths.welcome} aria-label="Riverbound home">
           <Emblem size={64} />
         </Link>
-        <button type="button" className="btn btn-chip" onClick={() => void signOut().then(() => navigate(paths.welcome))}>
-          Sign out
-        </button>
+        <SignOutButton className="btn btn-chip" label="Sign out" onSignedOut={() => navigate(paths.welcome)} />
       </header>
 
       <main className="journal__main">

@@ -1,5 +1,6 @@
 // HTTP handlers for /api/auth/*. They read the request, call the service and send JSON.
 import type { Request, Response } from 'express';
+import { GUEST_SESSION_DAYS } from '@riverbound/shared';
 import type { Env } from '../config/env.ts';
 import { clearSessionCookie, currentUser, readCookie, SESSION_COOKIE, setSessionCookie } from '../middleware/auth.ts';
 import * as auth from '../services/auth.service.ts';
@@ -20,6 +21,20 @@ export function authController(env: Env) {
 
     async login(req: Request, res: Response) {
       const { user, token } = await auth.login(asObject(req.body), env.sessionDays);
+      setSessionCookie(res, token, env.sessionDays, env.isProduction);
+      res.json({ user });
+    },
+
+    /** Play as guest: a new guest account and its session cookie (see auth.startGuest). */
+    async guest(_req: Request, res: Response) {
+      const { user, token } = await auth.startGuest();
+      setSessionCookie(res, token, GUEST_SESSION_DAYS, env.isProduction);
+      res.status(201).json({ user });
+    },
+
+    /** Save my progress: the signed-in guest gets an email and password; a fresh session replaces the old one. */
+    async saveGuest(req: Request, res: Response) {
+      const { user, token } = await auth.saveGuest(currentUser(res), asObject(req.body), env.sessionDays);
       setSessionCookie(res, token, env.sessionDays, env.isProduction);
       res.json({ user });
     },

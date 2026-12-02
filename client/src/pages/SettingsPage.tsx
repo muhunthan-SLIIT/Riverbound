@@ -6,6 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AccountFrame } from '../components/game/AccountFrame.tsx';
+import { SaveGuestForm, SignOutButton } from '../components/game/GuestAccount.tsx';
 import { useComfort, type Comfort } from '../hooks/ComfortContext.tsx';
 import { useSession } from '../hooks/SessionContext.tsx';
 import { useSound } from '../hooks/SoundContext.tsx';
@@ -25,7 +26,7 @@ export function SettingsPage() {
 
 function Settings() {
   const navigate = useNavigate();
-  const { user, signOut } = useSession();
+  const { user } = useSession();
   const sound = useSound();
   const { comfort, setComfort } = useComfort();
   // The live saved values. The HUD sound button can change them while this page is open.
@@ -34,7 +35,6 @@ function Settings() {
   const [edits, setEdits] = useState<Partial<Draft>>({});
   const draft: Draft = { ...saved, ...edits };
   const [message, setMessage] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
 
   const changed = (Object.keys(edits) as (keyof Draft)[]).some((k) => edits[k] !== saved[k]);
   const update = (patch: Partial<Draft>) => {
@@ -118,7 +118,7 @@ function Settings() {
           <p className="settings__text">
             {user ? (
               <>
-                {user.explorerName} · {user.email}
+                {user.guest ? `${user.explorerName} · guest` : `${user.explorerName} · ${user.email}`}
                 <br />
                 Your journey saves automatically after every action.
               </>
@@ -126,6 +126,7 @@ function Settings() {
               'Loading your account…'
             )}
           </p>
+          {user?.guest && <SaveGuestForm />}
           <p className="settings__text">
             Timed / Untimed mode is chosen before an expedition, never during a crossing. Settings do not pause or reset the timer.
           </p>
@@ -135,18 +136,7 @@ function Settings() {
             </Link>
           </p>
           <div className="settings__actions settings__actions--end">
-            <button
-              type="button"
-              className="btn btn-secondary settings__cancel"
-              disabled={signingOut}
-              aria-busy={signingOut}
-              onClick={() => {
-                setSigningOut(true);
-                void signOut().finally(() => navigate(paths.welcome));
-              }}
-            >
-              {signingOut ? 'Signing out…' : 'Sign Out'}
-            </button>
+            <SignOutButton className="btn btn-secondary settings__cancel" onSignedOut={() => navigate(paths.welcome)} />
           </div>
         </section>
       </div>

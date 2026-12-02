@@ -1,17 +1,17 @@
-// "Continue with Google" and "Continue with Apple" buttons, then an "or" line before the email form.
+// "Continue with Google" and (on Sign In) "Play as guest" buttons, then an "or" line before the email form.
+// Apple sign-in was removed on 3 Dec 2026 (it needs a paid Apple Developer account); "Play as guest"
+// takes its place. The guest button only appears where the page passes `guest`.
 //
 // Google: a normal link to /api/auth/google/start. The SERVER talks to Google (the client secret
 // never reaches the browser), then sends the player back signed in.
-// Apple: shown but switched off. Apple sign-in needs a paid Apple Developer account and an HTTPS
-// website address, which this project does not have yet. The button says so instead of pretending.
-//
-// Logos: Google and Apple ask apps to use their OFFICIAL logo files (Google: "Don't create your
+// Logos: Google asks apps to use their OFFICIAL logo files (Google: "Don't create your
 // own icon"). Save Google's G from https://developers.google.com/static/identity/images/g-logo.png
 // as client/public/brand/google.png (or an SVG G from Google's signin-assets.zip as google.svg).
 // Until a file is there, the button shows text only.
 // The Google button uses Google's "light" button theme (white, grey border, 12px before the G,
 // 10px after it), as Google's branding rules require for the colour G.
 import { useEffect, useState } from 'react';
+import { GUEST_SESSION_DAYS } from '@riverbound/shared';
 import { authApi, GOOGLE_SIGN_IN_URL } from '../services/gameApi.ts';
 
 type Providers = { google: boolean; apple: boolean } | null; // null while loading
@@ -25,9 +25,10 @@ function BrandLogo({ sources, size }: { sources: string[]; size: number }) {
 }
 
 const GOOGLE_LOGO = ['/brand/google.svg', '/brand/google.png'];
-const APPLE_LOGO = ['/brand/apple.svg', '/brand/apple.png'];
+/** Play as guest: the page owns the request; this only draws the button. */
+type GuestButton = { onClick: () => void; pending: boolean; disabled: boolean };
 
-export function SocialSignIn() {
+export function SocialSignIn({ guest }: { guest?: GuestButton } = {}) {
   const [providers, setProviders] = useState<Providers>(null);
 
   useEffect(() => {
@@ -62,13 +63,23 @@ export function SocialSignIn() {
         </p>
       )}
 
-      <button type="button" className="social__btn" disabled aria-describedby="apple-note">
-        <BrandLogo sources={APPLE_LOGO} size={20} />
-        Continue with Apple
-      </button>
-      <p id="apple-note" className="social__note">
-        Apple sign-in is coming later.
-      </p>
+      {guest && (
+        <>
+          <button
+            type="button"
+            className="social__btn social__btn--guest"
+            onClick={guest.onClick}
+            disabled={guest.disabled || guest.pending}
+            aria-busy={guest.pending}
+            aria-describedby="guest-note"
+          >
+            {guest.pending ? 'Starting…' : 'Play as guest'}
+          </button>
+          <p id="guest-note" className="social__note">
+            No account needed. Your journey stays on this browser for {GUEST_SESSION_DAYS} days; save it to an account any time in Settings.
+          </p>
+        </>
+      )}
 
       <div className="social__divider" role="separator" aria-label="or sign in with email">
         <span>or</span>

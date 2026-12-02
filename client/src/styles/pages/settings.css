@@ -160,3 +160,24 @@
     width: 100%;
   }
 }
+
+/* "Save my progress" for guests (3 Dec 2026). */
+.guest-save {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-gold);
+  border-radius: var(--radius-panel, 16px);
+}
+.guest-save__title {
+  margin: 0;
+  font-size: 22px;
+}
+.guest-save .settings__text,
+.guest-save .settings__hint {
+  margin: 0;
+}
+.guest-save .btn {
+  justify-self: start;
+}

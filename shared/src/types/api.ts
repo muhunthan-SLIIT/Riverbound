@@ -8,7 +8,8 @@ import type { RegionWeather } from '../rules/weather.ts';
 
 export type CampaignState = 'at_camp' | 'feeding' | 'crossing' | 'failed' | 'completed' | 'abandoned';
 
-export type UserDTO = { id: string; email: string; explorerName: string };
+/** guest: playing without an account (email is then ''). See GUEST_SESSION_DAYS. */
+export type UserDTO = { id: string; email: string; explorerName: string; guest: boolean };
 
 export type InventoryDTO = {
   unfedAvailable: number;

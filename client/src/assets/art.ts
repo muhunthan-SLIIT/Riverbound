@@ -17,6 +17,14 @@ import expeditionMap from './images/scenes/expedition-map.webp';
 import finalEscape from './images/scenes/final-escape.webp';
 import fishPen from './images/scenes/fish-pen.webp';
 import fishingRiverbank from './images/scenes/fishing-riverbank.webp';
+import fishingAlex from './images/scenes/fishing-alex.webp'; // Fishing area with Alex holding the net (2 Dec 2026)
+import fishingFinn from './images/scenes/fishing-finn.webp'; // Fishing area with Finn holding the net (2 Dec 2026)
+import alexCast from './video/fishing/alex-cast.mp4';
+import alexLift from './video/fishing/alex-lift.mp4';
+import alexLiftEmpty from './video/fishing/alex-lift-empty.mp4';
+import finnCast from './video/fishing/finn-cast.mp4';
+import finnLift from './video/fishing/finn-lift.mp4';
+import finnLiftEmpty from './video/fishing/finn-lift-empty.mp4';
 import mapHandover from './images/scenes/map-handover.webp';
 import merchantStall from './images/scenes/merchant-stall.webp';
 import reedMarsh from './images/scenes/reed-marsh.webp';
@@ -68,7 +76,9 @@ export const scenes = {
   riverAccident, // Story intro panel 1
   mapHandover, // Story intro panel 3 (the trader)
   campHub, // Camp dashboard
-  fishingRiverbank, // Fishing area
+  fishingRiverbank, // Fishing area (older painting; kept for screens without the explorer's own version)
+  fishingAlex, // Fishing area, Alex with the net
+  fishingFinn, // Fishing area, Finn with the net
   fishPen, // Fish pen + feeding maths
   merchantStall, // Inventory / sell + shop
   expeditionMap, // River map
@@ -144,3 +154,13 @@ export const items = {
 } as const;
 
 export { emblem, logoTitle, logoWide };
+
+/**
+ * Fishing videos (2 Dec 2026), 1440 x 900 like the fishing paintings. Keys match CharacterId
+ * ('female' = Alex, 'male' = Finn). cast: net into the water; lift: net comes up with fish;
+ * liftEmpty: net comes up empty. Each starts and ends on the pose in the matching painting.
+ */
+export const fishingClips = {
+  female: { cast: alexCast, lift: alexLift, liftEmpty: alexLiftEmpty },
+  male: { cast: finnCast, lift: finnLift, liftEmpty: finnLiftEmpty },
+} as const;

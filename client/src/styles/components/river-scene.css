@@ -599,3 +599,17 @@
   opacity: 0.4;
   animation-duration: 20s;
 }
+
+/* Fishing painting with the chosen explorer (2 Dec 2026): calm water coming past the dock towards the
+   viewer and to the left. */
+.rscene__river--fishnet {
+  -webkit-mask-image: url('../../assets/images/effects/fishing-net-water-mask.png');
+  mask-image: url('../../assets/images/effects/fishing-net-water-mask.png');
+  --river-angle: 165deg;
+}
+.rscene__river--fishnet .rscene__river-streaks--a {
+  opacity: 0.32;
+}
+.rscene__river--fishnet .rscene__river-streaks--b {
+  opacity: 0.24;
+}

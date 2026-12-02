@@ -6,14 +6,16 @@
 // Living scene (17 Nov 2026): the riverbank painting is animated (flowing river, swaying jungle, sun rays,
 // mist, ripples, fireflies) but the explorer stays still, so the net still starts at her hands.
 //
-// Animation (15 Nov 2026): the explorer casts a hand net, waits for a bite and lifts it. The request is
-// sent at the start of the cast; the fish appears in the net only once the server has confirmed the catch,
-// and an empty net comes up if it failed. With reduced motion the catch is shown instantly instead.
+// Animation (videos, 2 Dec 2026): the painting shows the explorer the player chose (Alex or Finn) holding
+// the net. "Catch" plays that explorer's videos: cast the net, hold it in the water, lift it. The request
+// is sent at the start of the cast; the lift WITH fish plays only once the server has confirmed the catch,
+// and the empty lift plays if it failed. With reduced motion the catch is shown instantly instead.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATCH_MAX, CATCH_MIN, FEED_MIN_UNFED, type CampaignDTO } from '@riverbound/shared';
 import { GameLayout } from '../components/game/GameLayout.tsx';
-import { NET_TIMING, NetCastAnimation, prefersReducedMotion, type NetPhase } from '../components/game/NetCastAnimation.tsx';
+import { FishingClips, type FishingClipsHandle } from '../components/game/FishingClips.tsx';
+import { NET_TIMING, prefersReducedMotion, type NetPhase } from '../components/game/NetCastAnimation.tsx';
 import { SpriteIcon } from '../components/SpriteIcon.tsx';
 import { useSound } from '../hooks/SoundContext.tsx';
 import { ApiError, newActionKey } from '../services/apiClient.ts';
@@ -28,15 +30,18 @@ type CatchState =
   | { kind: 'error'; message: string; canRetry: boolean };
 
 export function FishingPage() {
-  return <GameLayout scene="fishingRiverbank" animated="fishing" className="fishing">{(c, set) => <FishingContent campaign={c} setCampaign={set} />}</GameLayout>;
+  return (
+    <GameLayout scene="fishingRiverbank" animated={(c) => (c.character === 'male' ? 'fishingFinn' : 'fishingAlex')} className="fishing">
+      {(c, set) => <FishingContent campaign={c} setCampaign={set} />}
+    </GameLayout>
+  );
 }
 
 function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; setCampaign: (c: CampaignDTO) => void }) {
   const { play } = useSound();
   const [state, setState] = useState<CatchState>({ kind: 'idle' });
   const [phase, setPhase] = useState<NetPhase>('idle');
-  const [run, setRun] = useState(0);
-  const [netCatch, setNetCatch] = useState(1); // how many fish to draw in the net (from the server)
+  const clips = useRef<FishingClipsHandle>(null);
   const actionKey = useRef(newActionKey());
   const catchCount = useRef(0);
   const timers = useRef<number[]>([]);
@@ -65,10 +70,9 @@ function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
 
     // 2. Cast the net and let it sit in the water for a moment.
     if (animate) {
-      setRun((r) => r + 1);
       setPhase('cast');
-      await wait(NET_TIMING.cast);
-      setPhase('wait');
+      await clips.current?.play('cast');
+      setPhase('wait'); // the video holds its last frame: the net is in the water
       await wait(NET_TIMING.minDip);
     }
 
@@ -77,9 +81,9 @@ function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
     if (outcome.ok) {
       actionKey.current = newActionKey(); // success: the next catch is a new action
       if (animate) {
-        setNetCatch(outcome.result.caught);
         setPhase('lift'); // the fish are in the net: the server has confirmed them
-        await wait(NET_TIMING.lift);
+        await clips.current?.play('lift');
+        clips.current?.hide();
         setPhase('caught');
       }
       catchCount.current += 1;
@@ -99,7 +103,8 @@ function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
     if (!uncertain) actionKey.current = newActionKey();
     if (animate) {
       setPhase('missed'); // the net comes up empty
-      await wait(NET_TIMING.missed);
+      await clips.current?.play('liftEmpty');
+      clips.current?.hide();
       setPhase('idle');
     }
     setState({ kind: 'error', message: error instanceof Error ? error.message : 'The catch failed.', canRetry: uncertain });
@@ -107,7 +112,7 @@ function FishingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
 
   return (
     <main className="fishing__main">
-      <NetCastAnimation phase={phase} run={run} caught={netCatch} />
+      <FishingClips ref={clips} character={c.character} />
       <p className="eyebrow fishing__eyebrow">The dock</p>
       <h1 className="fishing__title">A little patience. A fresh start.</h1>
 

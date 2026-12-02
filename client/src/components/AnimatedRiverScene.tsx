@@ -159,7 +159,7 @@ function FlowingRiver({ art, river }: { art: string; river: RiverName }) {
   );
 }
 
-type RiverName = 'camp' | 'fishing' | 'accident' | 'marsh' | 'trader';
+type RiverName = 'camp' | 'fishing' | 'fishnet' | 'accident' | 'marsh' | 'trader';
 
 /** Ripples at painting positions (%), each starting at a different moment. */
 function Ripples({ at, step = 0.8 }: { at: [number, number][]; step?: number }) {
@@ -200,7 +200,44 @@ function FishingExtras() {
   );
 }
 
-export type SceneName = 'river' | 'camp' | 'fishing' | 'accident' | 'marsh' | 'trader';
+export type SceneName = 'river' | 'camp' | 'fishing' | 'fishingAlex' | 'fishingFinn' | 'accident' | 'marsh' | 'trader';
+
+/**
+ * Fishing painting with the chosen explorer (2 Dec 2026): dock in the middle, the explorer crouching on
+ * the rocks at the right holding the hand net. Alex's and Finn's paintings share the same scenery, so
+ * one setup fits both. Nothing moves over the explorer or the net: the fishing videos (FishingClips)
+ * start and end on exactly this pose.
+ */
+function fishingWithExplorer(art: 'fishingAlex' | 'fishingFinn'): SceneSetup {
+  return {
+    art,
+    anchorX: 0.72, // narrow screens keep the explorer and the net in view (must match .fishclip__video)
+    wind: [
+      { mask: ellipse(12, 18, 9, 8, 40), origin: '9% 0%', amount: 1.5, time: 5.6, delay: 0 }, // vines and leaves, top left
+      { mask: ellipse(14, 14, 88, 6, 40), origin: '88% 0%', amount: 1.2, time: 6.4, delay: -1.4 }, // canopy, top right
+      { mask: ellipse(10, 14, 8, 32, 40), origin: '5% 55%', amount: 1.2, time: 5, delay: -2.2 }, // ferns, left bank
+      { mask: ellipse(12, 8, 42, 26, 40), origin: '42% 40%', amount: 0.6, time: 6.8, delay: -3 }, // far jungle
+      { mask: ellipse(6, 16, 95, 34, 40), origin: '100% 58%', amount: 1.4, time: 4.8, delay: -0.7 }, // big ferns, right edge
+      { mask: ellipse(10, 14, 6, 90, 40), origin: '2% 100%', amount: 1.8, time: 4.4, delay: -1.9 }, // big leaves, bottom left
+      { mask: ellipse(6, 10, 94, 90, 40), origin: '100% 100%', amount: 1.3, time: 5.3, delay: -2.8 }, // ferns, bottom right
+    ],
+    glints: [{ left: 4, top: 60, width: 44, height: 30 }],
+    rays: { left: 18, top: -40, width: 56, height: 130, angle: 100, focus: '45% 8%' },
+    mist: true,
+    river: 'fishnet',
+    extras: (
+      <Ripples
+        at={[
+          [41, 63.5],
+          [55.5, 65],
+          [20, 58],
+          [51, 75],
+        ]}
+        step={0.9}
+      />
+    ),
+  };
+}
 
 const SCENES: Record<SceneName, SceneSetup> = {
   // The river painting: explorer and canoe on the right. Only the jungle moves, never the explorer.
@@ -261,6 +298,8 @@ const SCENES: Record<SceneName, SceneSetup> = {
     river: 'fishing',
     extras: <FishingExtras />,
   },
+  fishingAlex: fishingWithExplorer('fishingAlex'),
+  fishingFinn: fishingWithExplorer('fishingFinn'),
   // Story panel 1: the raft tips in the rapids. Crew on the left bank and on the rocks at the right
   // stay still; the white water rushes, and the bags bob in rings of ripples.
   accident: {

@@ -374,3 +374,27 @@
   0%, 100% { box-shadow: 0 0 0 0 rgb(242 189 82 / 0%); }
   50% { box-shadow: 0 0 0 8px rgb(242 189 82 / 35%); }
 }
+
+/* ---------- Fishing videos (2 Dec 2026) ----------
+   Same crop as the painting behind (cover, anchored at 72% across), so the explorer in the video sits exactly on the
+   explorer in the painting. Hidden until a clip is really playing; no fade, because each clip starts
+   and ends on the painting's own pose. */
+.fishclip {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fishclip__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% 50%; /* same as the painting's anchorX in AnimatedRiverScene (fishingWithExplorer) */
+  visibility: hidden;
+}
+.fishclip__video.is-shown {
+  visibility: visible;
+}

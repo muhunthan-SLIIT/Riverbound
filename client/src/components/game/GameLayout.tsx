@@ -16,8 +16,9 @@ type Props = {
   className?: string;
   /** false during focused activities (feeding maths, crossings): the spec hides the camp navigation. */
   nav?: boolean;
-  /** Show the painting animated (and without camera drift, so clickable places stay lined up). */
-  animated?: SceneName;
+  /** Show the painting animated (and without camera drift, so clickable places stay lined up).
+   *  A function picks the scene from the campaign, e.g. the chosen explorer on the fishing page. */
+  animated?: SceneName | ((campaign: CampaignDTO) => SceneName);
   children: (campaign: CampaignDTO, setCampaign: (c: CampaignDTO) => void) => ReactNode;
 };
 
@@ -27,7 +28,11 @@ export function GameLayout({ scene, className = '', nav = true, animated, childr
 
   return (
     <div className={`scene game ${className}`}>
-      {animated ? <AnimatedRiverScene scene={animated} scrim={false} still /> : <SceneBackground scene={scene} />}
+      {animated ? (
+        <AnimatedRiverScene scene={typeof animated === 'function' ? animated(load.campaign) : animated} scrim={false} still />
+      ) : (
+        <SceneBackground scene={scene} />
+      )}
       <Hud campaign={load.campaign} />
       <div className="game__body">{children(load.campaign, setCampaign)}</div>
       {nav && <CampNav campaignId={campaignId} />}

@@ -19,10 +19,12 @@ type Props = {
   /** Show the painting animated (and without camera drift, so clickable places stay lined up).
    *  A function picks the scene from the campaign, e.g. the chosen explorer on the fishing page. */
   animated?: SceneName | ((campaign: CampaignDTO) => SceneName);
+  /** A looping background clip of the same painting (still painting with reduced motion). */
+  video?: string;
   children: (campaign: CampaignDTO, setCampaign: (c: CampaignDTO) => void) => ReactNode;
 };
 
-export function GameLayout({ scene, className = '', nav = true, animated, children }: Props) {
+export function GameLayout({ scene, className = '', nav = true, animated, video, children }: Props) {
   const { campaignId, load, reload, setCampaign } = useCampaign();
   if (load.status !== 'ready') return <PageStatus load={load} onRetry={() => void reload()} />;
 
@@ -31,7 +33,7 @@ export function GameLayout({ scene, className = '', nav = true, animated, childr
       {animated ? (
         <AnimatedRiverScene scene={typeof animated === 'function' ? animated(load.campaign) : animated} scrim={false} still />
       ) : (
-        <SceneBackground scene={scene} />
+        <SceneBackground scene={scene} video={video} />
       )}
       <Hud campaign={load.campaign} />
       <div className="game__body">{children(load.campaign, setCampaign)}</div>

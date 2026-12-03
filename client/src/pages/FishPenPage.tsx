@@ -6,6 +6,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FEED_MIN_UNFED, MIN_HEARTS_TO_FEED, restProgress, type CampaignDTO } from '@riverbound/shared';
+import { sceneVideos } from '../assets/art.ts';
 import { GameLayout } from '../components/game/GameLayout.tsx';
 import { SpriteIcon } from '../components/SpriteIcon.tsx';
 import { ApiError, newActionKey } from '../services/apiClient.ts';
@@ -14,7 +15,7 @@ import { paths } from '../routes/paths.ts';
 import '../styles/pages/feeding.css';
 
 export function FishPenPage() {
-  return <GameLayout scene="fishPen" className="pen">{(c) => <FishPenContent campaign={c} />}</GameLayout>;
+  return <GameLayout scene="fishPen" video={sceneVideos.fishPen} className="pen">{(c) => <FishPenContent campaign={c} />}</GameLayout>;
 }
 
 function headline(unfed: number, hasBatch: boolean): string {

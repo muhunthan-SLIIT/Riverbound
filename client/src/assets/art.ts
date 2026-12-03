@@ -24,6 +24,7 @@ import alexLift from './video/fishing/alex-lift.mp4';
 import alexLiftEmpty from './video/fishing/alex-lift-empty.mp4';
 import finnCast from './video/fishing/finn-cast.mp4';
 import guideCrossing from './video/guides/crossing.mp4';
+import fishPenLoop from './video/scenes/fish-pen-loop.mp4';
 import guideFeeding from './video/guides/feeding.mp4';
 import guideSwim from './video/guides/swim.mp4';
 import finnLift from './video/fishing/finn-lift.mp4';
@@ -177,3 +178,8 @@ export const guideVideos: Record<'feeding' | 'crossing' | 'swim', string | undef
   crossing: guideCrossing,
   swim: guideSwim,
 };
+
+/** Looping background clips (4 Dec 2026): silent, 9 s, the same painting as the page's scene. */
+export const sceneVideos = {
+  fishPen: fishPenLoop,
+} as const;

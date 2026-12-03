@@ -23,6 +23,9 @@ import alexCast from './video/fishing/alex-cast.mp4';
 import alexLift from './video/fishing/alex-lift.mp4';
 import alexLiftEmpty from './video/fishing/alex-lift-empty.mp4';
 import finnCast from './video/fishing/finn-cast.mp4';
+import guideCrossing from './video/guides/crossing.mp4';
+import guideFeeding from './video/guides/feeding.mp4';
+import guideSwim from './video/guides/swim.mp4';
 import finnLift from './video/fishing/finn-lift.mp4';
 import finnLiftEmpty from './video/fishing/finn-lift-empty.mp4';
 import mapHandover from './images/scenes/map-handover.webp';
@@ -166,11 +169,11 @@ export const fishingClips = {
 } as const;
 
 /**
- * Sample videos for the "How to play" guides (3 Dec 2026), recorded from the game. undefined = no clip yet
- * (the guide still shows its steps).
+ * Sample videos for the "How to play" guides (3 Dec 2026): short looping clips, 1280 x 720, no sound.
+ * undefined = no clip (the guide still shows its steps).
  */
 export const guideVideos: Record<'feeding' | 'crossing' | 'swim', string | undefined> = {
-  feeding: undefined,
-  crossing: undefined,
-  swim: undefined,
+  feeding: guideFeeding,
+  crossing: guideCrossing,
+  swim: guideSwim,
 };

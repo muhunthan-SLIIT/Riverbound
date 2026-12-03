@@ -31,7 +31,7 @@
 .howto__video {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9; /* the clips are 16:9, so nothing is cropped */
   border-radius: 12px;
   background: var(--color-river);
   object-fit: cover;

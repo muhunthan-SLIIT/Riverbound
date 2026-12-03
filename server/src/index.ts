@@ -13,8 +13,20 @@ async function main(): Promise<void> {
     console.log(`Riverbound API listening on http://localhost:${env.port}`);
   });
 
+  // Graceful shutdown (4 Dec 2026): on Ctrl+C or a `node --watch` restart, stop taking new requests but let
+  // the ones already running finish (at most 5 s), so an answer being saved is not cut off (ECONNRESET).
+  let stopping = false;
   const shutdown = async () => {
-    server.close();
+    if (stopping) return;
+    stopping = true;
+    await new Promise<void>((resolve) => {
+      const force = setTimeout(resolve, 5000);
+      server.close(() => {
+        clearTimeout(force);
+        resolve();
+      });
+      server.closeIdleConnections();
+    });
     await disconnectDatabase();
     process.exit(0);
   };

@@ -4,6 +4,7 @@ import {
   getItemState,
   getRegion,
   SHOP_ITEMS,
+  feedingQuestionText,
   workedSolution,
   type CampaignDTO,
   type CrossingChallengeDTO,
@@ -86,12 +87,16 @@ export function toFeedingChallengeDTO(ch: ChallengeDoc): FeedingChallengeDTO {
   const q = ch.feeding;
   if (!q || !ch.batch) throw new Error('Not a feeding challenge');
   const status = ch.status === 'correct' || ch.status === 'wrong' || ch.status === 'cancelled' ? ch.status : 'open';
+  const hideCounts = Boolean(ch.content) && status === 'open';
   return {
     id: ch._id.toString(),
     type: 'feeding',
     batchId: ch.batch.toString(),
-    // params are safe to show: the player needs them to draw the fish and crates. The answer is not included.
-    question: { type: q.type, text: q.text, answerKind: q.answerKind, params: q.params },
+    // The answer is never included. With a Fish API picture, an open question also hides the fish and chest
+    // counts (in the text and the params): counting them in the picture is part of the question.
+    question: hideCounts
+      ? { type: q.type, text: feedingQuestionText(q.type, q.params, true), answerKind: q.answerKind, params: { ...q.params, fish: null, crates: null } }
+      : { type: q.type, text: q.text, answerKind: q.answerKind, params: q.params },
     // v2.5: the Fish API picture this question is built from (served from our own URL, owner only).
     imageUrl: ch.content ? `/api/challenges/${ch._id.toString()}/image` : null,
     status,

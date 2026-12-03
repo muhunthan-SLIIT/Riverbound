@@ -177,30 +177,36 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
         <p className="eyebrow feed__eyebrow">
           Feeding maths · {difficulty} · {copy.tag}
         </p>
-        <h1 className="feed__title">{correct ? `${q.params.fish} happy fish!` : copy.title}</h1>
+        <h1 className="feed__title">{correct ? (q.params.fish !== null ? `${q.params.fish} happy fish!` : 'Happy fish!') : copy.title}</h1>
         {!correct && <HowToPlayButton onClick={guide.show} className="feed__howto" />}
 
         <section className="feed__card" aria-labelledby="batch-label">
           <div className="feed__batch">
             <p id="batch-label" className="feed__batch-label">
-              Your reserved batch · {q.params.fish} fish · {q.params.crates} food chest{q.params.crates === 1 ? '' : 's'}
+              {q.params.fish === null || q.params.crates === null
+                ? 'Your reserved batch · count the fish and the food chests'
+                : `Your reserved batch · ${q.params.fish} fish · ${q.params.crates} food chest${q.params.crates === 1 ? '' : 's'}`}
             </p>
             {load.challenge.imageUrl ? (
               <figure className={`feed__picture${correct ? ' feed__picture--happy' : ''}`}>
-                {/* The counts are already in the question, so the alt text may say them. */}
+                {/* While the question is open the counts are hidden, so the alt text must not say them. */}
                 <img
                   src={load.challenge.imageUrl}
-                  alt={`River picture with ${q.params.fish} fish and ${q.params.crates} food chest${q.params.crates === 1 ? '' : 's'}.`}
+                  alt={
+                    q.params.fish === null || q.params.crates === null
+                      ? 'River picture with fish and food chests to count.'
+                      : `River picture with ${q.params.fish} fish and ${q.params.crates} food chest${q.params.crates === 1 ? '' : 's'}.`
+                  }
                   width={660}
                   height={360}
                 />
-                <figcaption>The fish in this picture are your batch. Each chest holds food pellets.</figcaption>
+                <figcaption>Count the fish (your batch) and the food chests in this picture.</figcaption>
               </figure>
             ) : (
-              <ul className={`feed__fish${correct ? ' feed__fish--happy' : ''}`} aria-label={`${q.params.fish} fish`}>
-                {Array.from({ length: q.params.fish }, (_, i) => (
+              <ul className={`feed__fish${correct ? ' feed__fish--happy' : ''}`} aria-label={`${q.params.fish ?? 0} fish`}>
+                {Array.from({ length: q.params.fish ?? 0 }, (_, i) => (
                   <li key={i}>
-                    <SpriteIcon name="fish" size={q.params.fish > 4 ? 64 : 112} />
+                    <SpriteIcon name="fish" size={(q.params.fish ?? 0) > 4 ? 64 : 112} />
                   </li>
                 ))}
               </ul>
@@ -212,12 +218,10 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
               <SpriteIcon name="food_crate" size={96} />
             </span>
             <div>
-              <p className="feed__supply-title">
-                {q.params.crates} food chest{q.params.crates === 1 ? '' : 's'}
-              </p>
-              <p className="feed__supply-text">{q.params.perCrate} pellets in each chest</p>
+              {/* 3 Dec 2026: no chest count here; the player counts the chests in the picture. */}
+              <p className="feed__supply-title">1 food chest = {q.params.perCrate} pellets</p>
               {(q.type === 'enough_food' || q.type === 'leftover' || q.type === 'extra_crates') && (
-                <p className="feed__supply-text">Each fish needs {q.params.needPerFish}</p>
+                <p className="feed__supply-text">Each fish needs {q.params.needPerFish} pellets</p>
               )}
             </div>
           </div>
@@ -254,7 +258,7 @@ function FeedingContent({ campaign: c, setCampaign }: { campaign: CampaignDTO; s
           </button>
         )}
         <p className="feed__note">
-          {correct ? `Fed ${c.inventory.fedAvailable}` : `Reserved ${c.inventory.unfedReserved}`} · No timer · A wrong answer costs 1 heart (Hearts{' '}
+          {correct ? `Fed ${c.inventory.fedAvailable} · ` : q.params.fish !== null ? `Reserved ${c.inventory.unfedReserved} · ` : ''}No timer · A wrong answer costs 1 heart (Hearts{' '}
           {c.hearts} / {MAX_HEARTS}).
         </p>
       </footer>
@@ -400,7 +404,7 @@ function RewardPanel({ result, campaignId }: { result: FeedingAnswerResponse; ca
       <div>
         <p className="feed__result-title">Correct! The fish are fed.</p>
         <p className="feed__coins">+{result.coinsAwarded} coins</p>
-        <p className="feed__result-text">{result.challenge.question.params.fish} fish ready to sell at 10 coins each.</p>
+        <p className="feed__result-text">{result.challenge.question.params.fish ?? 'Your'} fish ready to sell at 10 coins each.</p>
         <div className="feed__result-actions">
           <Link to={paths.shop(campaignId)} className="btn btn-primary">
             Sell fed fish

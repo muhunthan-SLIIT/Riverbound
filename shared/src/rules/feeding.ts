@@ -65,8 +65,14 @@ export function isValidFor(type: FeedingType, p: FeedingParams): boolean {
   }
 }
 
-function questionText(type: FeedingType, p: FeedingParams): string {
-  const base = `You have ${p.fish} fish and ${p.crates} food chest${p.crates === 1 ? '' : 's'}. Each chest holds ${p.perCrate} pellets.`;
+/**
+ * The question in words. countFromPicture (3 Dec 2026): when the question has a Fish API picture, the
+ * fish and chest counts are NOT written in the text; the player counts them in the picture.
+ */
+export function feedingQuestionText(type: FeedingType, p: FeedingParams, countFromPicture = false): string {
+  const base = countFromPicture
+    ? `Count the fish and the food chests in the picture. 1 food chest = ${p.perCrate} pellets.`
+    : `You have ${p.fish} fish and ${p.crates} food chest${p.crates === 1 ? '' : 's'}. Each chest holds ${p.perCrate} pellets.`;
   const need = ` Each fish needs ${p.needPerFish} pellets.`;
   switch (type) {
     case 'total_food':
@@ -86,7 +92,7 @@ function questionText(type: FeedingType, p: FeedingParams): string {
 
 export function makeQuestion(type: FeedingType, params: FeedingParams): FeedingQuestion {
   if (!isValidFor(type, params)) throw new Error(`Parameters are not valid for ${type}`);
-  return { type, params, answerKind: answerKindFor(type), text: questionText(type, params) };
+  return { type, params, answerKind: answerKindFor(type), text: feedingQuestionText(type, params) };
 }
 
 /** Pellets per chest and pellets each fish needs are chosen from this range. */

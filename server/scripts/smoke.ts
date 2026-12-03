@@ -72,9 +72,10 @@ async function feedOneBatch(campaignId: string): Promise<{ campaign: CampaignDTO
   const started = await call('POST', `/campaigns/${campaignId}/feeding/start`);
   assert.equal(started.status, 201, JSON.stringify(started.data));
   const challenge = started.data.challenge as FeedingChallengeDTO;
-  const fish = challenge.question.params.fish;
   await checkFeedingPuzzle(challenge, before.inventory.unfedAvailable);
-  const answer = correctAnswer({ ...challenge.question });
+  const question = await realQuestion(challenge.id);
+  const fish = question.params.fish;
+  const answer = correctAnswer(question);
   const answered = await call('POST', `/challenges/${challenge.id}/answer`, answer as unknown as Json);
   assert.equal(answered.data.result, 'correct', JSON.stringify(answered.data));
   const sold = await call('POST', `/campaigns/${campaignId}/fish/sell`, { quantity: fish });
@@ -83,14 +84,25 @@ async function feedOneBatch(campaignId: string): Promise<{ campaign: CampaignDTO
   return { campaign, fish, earned: FEED_BONUS_COINS + fish * FISH_SALE_PRICE };
 }
 
+/** TEST ONLY: the stored question with its real counts (the browser gets them hidden while it is open). */
+async function realQuestion(challengeId: string) {
+  const ch = await Challenge.findById(challengeId).lean();
+  assert.ok(ch?.feeding, 'feeding challenge must store its question');
+  return ch.feeding;
+}
+
 /** TEST ONLY: the feeding question really uses the Fish API puzzle's numbers, and the puzzle is claimed for feeding. */
 async function checkFeedingPuzzle(challenge: FeedingChallengeDTO, unfedBefore: number) {
   const ch = await Challenge.findById(challenge.id).lean();
   const content = ch?.content ? await Content.findById(ch.content).lean() : null;
   assert.ok(content, 'feeding challenge must point at a puzzle');
   assert.equal(content.usedFor, 'feeding');
-  assert.equal(challenge.question.params.fish, content.fishCount, 'batch size = fish in the picture');
-  assert.equal(challenge.question.params.crates, content.chestCount, 'food chests = chests in the picture');
+  assert.equal(ch?.feeding?.params.fish, content.fishCount, 'batch size = fish in the picture');
+  assert.equal(ch?.feeding?.params.crates, content.chestCount, 'food chests = chests in the picture');
+  // 3 Dec 2026: the player counts them in the picture, so the open question must not tell the browser.
+  assert.equal(challenge.question.params.fish, null, 'fish count hidden while open');
+  assert.equal(challenge.question.params.crates, null, 'chest count hidden while open');
+  assert.ok(!challenge.question.text.includes(`${content.fishCount} fish`), 'question text does not say the fish count');
   assert.ok(content.fishCount >= 1 && content.fishCount <= 12 && unfedBefore >= FEED_MIN_UNFED);
   assert.ok(challenge.imageUrl, 'feeding question shows the picture');
   const img = await call('GET', `/challenges/${challenge.id}/image`);
@@ -309,8 +321,9 @@ async function main() {
   await catchUntil(id, FEED_MIN_UNFED);
   const started = await call('POST', `/campaigns/${id}/feeding/start`);
   const challenge = started.data.challenge as FeedingChallengeDTO;
-  const batchFish = challenge.question.params.fish;
-  const wrongBody = challenge.question.answerKind === 'boolean' ? { value: !(correctAnswer(challenge.question) as { value: boolean }).value } : challenge.question.answerKind === 'number' ? { value: 9999 } : { quotient: 9999, remainder: 0 };
+  const realQ = await realQuestion(challenge.id);
+  const batchFish = realQ.params.fish;
+  const wrongBody = challenge.question.answerKind === 'boolean' ? { value: !(correctAnswer(realQ) as { value: boolean }).value } : challenge.question.answerKind === 'number' ? { value: 9999 } : { quotient: 9999, remainder: 0 };
   const wrong = await call('POST', `/challenges/${challenge.id}/answer`, wrongBody);
   assert.equal(wrong.data.result, 'wrong');
   assert.ok(Array.isArray(wrong.data.workedSolution));

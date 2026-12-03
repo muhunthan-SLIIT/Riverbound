@@ -20,8 +20,8 @@ const GUIDES: Record<GuideId, Guide> = {
     title: 'How to feed your fish',
     intro: 'Feeding uses a picture from the Fish API.',
     steps: [
-      <>Count the <strong>fish</strong> in the picture: that is your batch. The <strong>chests</strong> are food chests.</>,
-      <>Read the question. It tells you how many pellets are in each chest; work out the answer in whole numbers.</>,
+      <>Count the <strong>fish</strong> (your batch) and the <strong>food chests</strong> in the picture. The question does not tell you.</>,
+      <>The card shows how many pellets are in 1 chest. Work out the answer in whole numbers.</>,
       <>Type your answer and press <strong>Submit Answer</strong>. There is no timer.</>,
       <>
         Right: every fish in the batch is fed and you get <strong>+{FEED_BONUS_COINS} coins</strong>. Wrong: <strong>−1 heart</strong>, you see the

@@ -167,7 +167,11 @@ export type FeedingChallengeDTO = {
   id: string;
   type: 'feeding';
   batchId: string;
-  question: { type: FeedingType; text: string; answerKind: AnswerKind; params: FeedingParams };
+  /**
+   * fish and crates are null while a picture question is open (3 Dec 2026): the player counts them in the
+   * picture, so the browser must not be told. They are filled in once the question is answered.
+   */
+  question: { type: FeedingType; text: string; answerKind: AnswerKind; params: Omit<FeedingParams, 'fish' | 'crates'> & { fish: number | null; crates: number | null } };
   imageUrl: string | null; // v2.5: the Fish API picture (fish + food chests); null for old batches
   status: 'open' | 'correct' | 'wrong' | 'cancelled';
   workedSolution: string[] | null; // only after a wrong answer

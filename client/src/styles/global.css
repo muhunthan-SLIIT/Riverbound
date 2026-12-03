@@ -194,14 +194,6 @@ a {
   letter-spacing: 0.02em;
 }
 
-.pending-page {
-  max-width: 720px;
-  margin: var(--space-7) auto 0;
-  padding: var(--space-7) var(--space-5);
-  background: var(--color-ink);
-  border-radius: var(--radius-panel);
-}
-
 .status-message {
   padding: var(--space-5);
   text-align: center;

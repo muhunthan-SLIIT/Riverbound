@@ -5,7 +5,7 @@
 // Cookies & privacy (3 Dec 2026, UK PECR / ICO guidance): lists everything Riverbound stores on the
 // player's device. Today all of it is strictly necessary (sign-in, security) or a setting the player chose,
 // so no consent banner is needed. RULE: before adding analytics, advertising or any other tracking,
-// add a consent banner first, and update this section and docs/privacy-and-cookies.md.
+// add a consent banner first, and update this section.
 import { useEffect } from 'react';
 import {
   CHEST_LOOT_COINS,

@@ -21,9 +21,11 @@
     "test": "node --test \"shared/test/**/*.test.ts\" \"server/test/**/*.test.ts\" \"worker/test/**/*.test.ts\" \"client/test/**/*.test.ts\"",
     "smoke": "npm run smoke -w @riverbound/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "build": "npm run build -w @riverbound/client"
+    "build": "npm run build -w @riverbound/client",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.18.0",
     "concurrently": "^9.2.0",
     "typescript": "^5.9.2"

@@ -17,3 +17,7 @@ coverage/
 # local AI assistant notes
 CLAUDE.md
 docs/
+
+# browser test output
+playwright-report/
+test-results/

@@ -17,8 +17,9 @@ export function FishPenPage() {
   return <GameLayout scene="fishPen" className="pen">{(c) => <FishPenContent campaign={c} />}</GameLayout>;
 }
 
-function headline(unfed: number, reserved: number, hasBatch: boolean): string {
-  if (hasBatch) return `${reserved} fish are waiting for their food.`;
+function headline(unfed: number, hasBatch: boolean): string {
+  // No number while a batch waits: it equals the fish in the feeding picture, which the player must count.
+  if (hasBatch) return 'Your batch is waiting for its food.';
   if (unfed >= FEED_MIN_UNFED) return 'Your hungry fish are ready.';
   if (unfed === 0) return 'The fish pen is empty.';
   return `${unfed} fish waiting. Catch ${FEED_MIN_UNFED - unfed} more.`;
@@ -34,7 +35,7 @@ function FishPenContent({ campaign: c }: { campaign: CampaignDTO }) {
   const batchId = c.activeFeedingBatchId;
   const enough = inv.unfedAvailable >= FEED_MIN_UNFED;
   const missing = Math.max(0, FEED_MIN_UNFED - inv.unfedAvailable);
-  const shownFish = batchId ? inv.unfedReserved : Math.min(inv.unfedAvailable, FEED_MIN_UNFED);
+  const shownFish = batchId ? 0 : Math.min(inv.unfedAvailable, FEED_MIN_UNFED);
   const busyElsewhere = !batchId && (c.state !== 'at_camp' || c.activeChallengeId !== null);
   // Rules v2.9: feeding can cost hearts, so it needs at least one (a campfire rest in progress counts).
   const heartsNow = c.rest ? restProgress(c.rest.heartsAtStart, c.rest.elapsedMs).hearts : c.hearts;
@@ -59,15 +60,15 @@ function FishPenContent({ campaign: c }: { campaign: CampaignDTO }) {
     <main className="pen__main">
       <div className="pen__intro">
         <p className="eyebrow pen__eyebrow">The fish pen</p>
-        <h1 className="pen__title">{headline(inv.unfedAvailable, inv.unfedReserved, batchId !== null)}</h1>
+        <h1 className="pen__title">{headline(inv.unfedAvailable, batchId !== null)}</h1>
 
         <ul
           className="pen__fish"
-          aria-label={batchId ? `${shownFish} fish reserved` : `${shownFish} of ${FEED_MIN_UNFED} fish needed to start feeding`}
+          aria-label={batchId ? 'Your batch is reserved: count its fish in the feeding picture' : `${shownFish} of ${FEED_MIN_UNFED} fish needed to start feeding`}
         >
           {Array.from({ length: FEED_MIN_UNFED }, (_, i) => (
             <li key={i} className={`pen__tile${i < shownFish ? '' : ' pen__tile--empty'}`}>
-              {i < shownFish ? <SpriteIcon name="fish" size={72} /> : <span className="pen__tile-label">Empty</span>}
+              {i < shownFish ? <SpriteIcon name="fish" size={72} /> : <span className="pen__tile-label">{batchId ? '?' : 'Empty'}</span>}
             </li>
           ))}
         </ul>
@@ -78,13 +79,12 @@ function FishPenContent({ campaign: c }: { campaign: CampaignDTO }) {
           {batchId ? 'Your batch is waiting' : 'Prepare a feeding batch'}
         </h2>
         <p className="pen__counts">
-          Unfed {inv.unfedAvailable} <span aria-hidden="true">·</span> Reserved {inv.unfedReserved}{' '}
-          <span aria-hidden="true">·</span> Fed {inv.fedAvailable}
+          Unfed {inv.unfedAvailable} <span aria-hidden="true">·</span> Fed {inv.fedAvailable}
         </p>
         <p className="pen__rules">
           {batchId ? (
             <>
-              These {inv.unfedReserved} fish are reserved for you.
+              Your batch of fish is reserved for you.
               <br />
               Answer one maths question to feed them.
             </>

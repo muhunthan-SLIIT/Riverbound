@@ -16,9 +16,12 @@ import {
   type CrossingAnswerResult,
   type CrossingChallengeDTO,
   type FeedingChallengeDTO,
+  type HazardAnswerResult,
+  type HazardDTO,
+  type SwimFinishResult,
 } from '@riverbound/shared';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.ts';
-import { Challenge, Content } from '../src/models/index.ts';
+import { Campaign, Challenge, Content } from '../src/models/index.ts';
 
 const BASE = process.env.SMOKE_API_URL ?? `http://localhost:${process.env.PORT ?? 4000}/api`;
 let cookie = '';
@@ -105,8 +108,11 @@ async function checkFeedingPuzzle(challenge: FeedingChallengeDTO, unfedBefore: n
   assert.ok(!challenge.question.text.includes(`${content.fishCount} fish`), 'question text does not say the fish count');
   assert.ok(content.fishCount >= 1 && content.fishCount <= 12 && unfedBefore >= FEED_MIN_UNFED);
   assert.ok(challenge.imageUrl, 'feeding question shows the picture');
-  const img = await call('GET', `/challenges/${challenge.id}/image`);
+  // A picture, not JSON, so fetch it directly (call() reads JSON).
+  const img = await fetch(`${BASE}/challenges/${challenge.id}/image`, { headers: { Cookie: cookie } });
   assert.equal(img.status, 200);
+  assert.match(img.headers.get('content-type') ?? '', /^image\//);
+  await img.arrayBuffer();
 }
 
 /** TEST ONLY: reads the hidden counts of a crossing straight from the database. */
@@ -131,126 +137,181 @@ async function nextPicture(campaignId: string): Promise<CrossingChallengeDTO> {
   return res.data.challenge as CrossingChallengeDTO;
 }
 
-async function crossingTests(id: string, startCampaign: CampaignDTO) {
-  let campaign = startCampaign;
+/** TEST ONLY: set hearts straight in the database, to skip the real 10-minute campfire rest (rules v2.8). */
+async function setHearts(campaignId: string, hearts: number) {
+  await Campaign.updateOne({ _id: campaignId }, { $set: { hearts, rest: null } });
+}
 
-  step('earn and buy goggles + outfit (Shallow Bend kit)');
-  while (campaign.coins < 70) campaign = (await feedOneBatch(id)).campaign;
-  for (const itemId of ['swimming_goggles', 'swimming_outfit']) {
+async function openDanger(campaignId: string): Promise<HazardDTO> {
+  const res = await call('POST', `/campaigns/${campaignId}/hazard`);
+  assert.equal(res.status, 201, JSON.stringify(res.data));
+  return res.data.hazard as HazardDTO;
+}
+
+async function answerDanger(hazardId: string, body: Json): Promise<HazardAnswerResult> {
+  const res = await call('POST', `/challenges/${hazardId}/answer`, body);
+  assert.equal(res.status, 200, JSON.stringify(res.data));
+  return res.data as unknown as HazardAnswerResult;
+}
+
+async function earnAndBuy(id: string, campaign: CampaignDTO, items: string[], cost: number): Promise<CampaignDTO> {
+  while (campaign.coins < cost) campaign = (await feedOneBatch(id)).campaign;
+  for (const itemId of items) {
     const bought = await call('POST', `/campaigns/${id}/buy`, { itemId });
     assert.equal(bought.status, 200, JSON.stringify(bought.data));
     campaign = bought.data.campaign as CampaignDTO;
   }
+  return campaign;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Rules v2.10: each level is ONE swim. Shallow Bend is cleared by a self-steered swim (POST /route/finish)
+ * with danger checks on the way; Reed Marsh by the skipped-swim path (one counting picture, POST /route/next).
+ */
+async function crossingTests(id: string, startCampaign: CampaignDTO) {
+  let campaign = startCampaign;
+
+  step('earn and buy goggles + outfit (Shallow Bend kit)');
+  campaign = await earnAndBuy(id, campaign, ['swimming_goggles', 'swimming_outfit'], 70);
+  await setHearts(id, 3);
 
   step('locked route is refused');
-  assert.equal((await call('POST', `/campaigns/${id}/route/start`, { regionId: 'reed_marsh', timed: false })).status, 409);
+  assert.equal((await call('POST', `/campaigns/${id}/route/start`, { regionId: 'reed_marsh', timed: false, swimFirst: true })).status, 409);
 
-  step('start Shallow Bend (untimed)');
-  let started = await call('POST', `/campaigns/${id}/route/start`, { regionId: 'shallow_bend', timed: false });
-  if (started.status === 503) throw new Error('No crossing puzzles in the database. Run the worker once (npm run dev:worker), then try again.');
+  step('start Shallow Bend: the trip starts with no picture, one swim (v2.10)');
+  const startedAt = Date.now();
+  const started = await call('POST', `/campaigns/${id}/route/start`, { regionId: 'shallow_bend', timed: false, swimFirst: true });
   assert.equal(started.status, 201, JSON.stringify(started.data));
-  let pic = started.data.challenge as CrossingChallengeDTO;
-  assert.equal(pic.encounterIndex, 0);
+  assert.equal(started.data.challenge, null);
+  campaign = started.data.campaign as CampaignDTO;
+  assert.equal(campaign.state, 'crossing');
+  assert.equal(campaign.expedition?.encounters, 1);
 
-  step('answers stay secret before answering (V2-19)');
-  assert.equal(pic.solution, null);
-  assert.equal(pic.hintFish, null);
-  assert.ok(!JSON.stringify(started.data).includes('marcconrad') && !JSON.stringify(started.data).includes('sanfoh'));
-  const img = await fetch(`${BASE}/challenges/${pic.id}/image`, { headers: { Cookie: cookie } });
-  assert.equal(img.status, 200);
-  assert.match(img.headers.get('content-type') ?? '', /^image\//);
-  assert.ok((await img.arrayBuffer()).byteLength > 100);
+  step('a finish reported sooner than a real swim is refused (v2.10)');
+  const tooSoon = await call('POST', `/campaigns/${id}/route/finish`);
+  assert.equal(tooSoon.status, 409);
+  assert.equal((tooSoon.data.error as { code: string }).code, 'SWIM_TOO_SHORT');
 
   step('camp actions are blocked during an expedition');
   assert.equal((await call('POST', `/campaigns/${id}/fish/catch`)).status, 409);
 
-  step('a timeout claim is refused when no time limit applies');
-  assert.equal((await call('POST', `/challenges/${pic.id}/answer`, { timeout: true })).status, 409);
+  step('hit a danger: a Fish API check opens, answers stay secret (V2-19)');
+  let danger = await openDanger(id);
+  assert.equal(danger.solution, null);
+  const dangerJson = JSON.stringify(danger);
+  assert.ok(!dangerJson.includes('marcconrad') && !dangerJson.includes('sanfoh'));
+  const img = await fetch(`${BASE}/challenges/${danger.id}/image`, { headers: { Cookie: cookie } });
+  assert.equal(img.status, 200);
+  assert.match(img.headers.get('content-type') ?? '', /^image\//);
+  assert.ok((await img.arrayBuffer()).byteLength > 100);
 
-  step('3 wrong answers -> out of hearts -> failed, everything kept (V2-14, V2-22)');
-  const coinsBefore = campaign.coins;
-  for (let i = 0; i < 3; i += 1) {
-    const counts = await secretCounts(pic.id);
+  step('the level cannot be finished while a danger check is open');
+  assert.equal((await call('POST', `/campaigns/${id}/route/finish`)).status, 409);
+
+  step('wrong danger answer: caught, one heart lost, no coins (v2.7)');
+  let counts = await secretCounts(danger.id);
+  const caught = await answerDanger(danger.id, { fish: counts.fish + 1, chests: counts.chests });
+  assert.equal(caught.result, 'caught');
+  assert.equal(caught.heartsLost, 1);
+  assert.equal(caught.campaign.hearts, 2);
+  assert.equal(caught.campaign.coins, campaign.coins);
+
+  step('right danger answer: escaped, nothing lost');
+  danger = await openDanger(id);
+  counts = await secretCounts(danger.id);
+  const escaped = await answerDanger(danger.id, counts);
+  assert.equal(escaped.result, 'escaped');
+  assert.equal(escaped.campaign.hearts, 2);
+
+  step('reach the end steering yourself: level cleared with no picture (v2.10)');
+  const wait = 12_500 - (Date.now() - startedAt);
+  if (wait > 0) await sleep(wait);
+  const coinsBefore = escaped.campaign.coins;
+  const scoreBefore = escaped.campaign.score;
+  const finishKey = randomUUID();
+  const fin = await call('POST', `/campaigns/${id}/route/finish`, {}, finishKey);
+  assert.equal(fin.status, 200, JSON.stringify(fin.data));
+  const finish = fin.data as unknown as SwimFinishResult;
+  assert.equal(finish.coinsAwarded, 40);
+  assert.equal(finish.pointsAwarded, 100);
+  assert.deepEqual(finish.regionCleared, { regionId: 'shallow_bend', companion: 'mira', bonusPoints: 100 });
+  campaign = finish.campaign;
+  assert.equal(campaign.state, 'at_camp');
+  assert.equal(campaign.coins, coinsBefore + 40);
+  assert.equal(campaign.score, scoreBefore + 100 + 100);
+  assert.deepEqual(campaign.regionsCleared, ['shallow_bend']);
+  assert.deepEqual(campaign.companions, ['mira']);
+  assert.equal(campaign.coins, campaign.totals.saleIncome + campaign.totals.feedingBonus + campaign.totals.crossingLoot - campaign.totals.spent);
+
+  step('replaying the finish pays nothing extra (V2-15)');
+  const replay = await call('POST', `/campaigns/${id}/route/finish`, {}, finishKey);
+  assert.deepEqual(replay.data, fin.data);
+
+  step('region summary is saved once for the Region Complete page');
+  assert.equal(campaign.regionResults.length, 1);
+  const summary = campaign.regionResults[0]!;
+  assert.deepEqual(summary.crossings.map((x) => [x.index, x.result]), [[0, 'swim']]);
+  assert.equal(summary.heartsRemaining, 2);
+  assert.equal(summary.bonusPoints, 100);
+  assert.equal(summary.walletAfter, campaign.coins);
+
+  step('a cleared route cannot be started again');
+  assert.equal((await call('POST', `/campaigns/${id}/route/start`, { regionId: 'shallow_bend', timed: false, swimFirst: true })).status, 409);
+
+  step('leaderboard lists finished players only, with public data only');
+  const board = await call('GET', '/leaderboard');
+  assert.equal(board.status, 200);
+  assert.equal((board.data as { you: unknown }).you, null);
+  const boardJson = JSON.stringify(board.data);
+  assert.ok(!boardJson.includes('@') && !boardJson.includes(id), 'no email or campaign ID on the leaderboard');
+
+  step('earn and buy the life jacket (Reed Marsh)');
+  campaign = await earnAndBuy(id, campaign, ['life_jacket'], 60);
+
+  step('Reed Marsh, swim skipped: one counting picture instead (v2.10)');
+  let trip = await call('POST', `/campaigns/${id}/route/start`, { regionId: 'reed_marsh', timed: false, swimFirst: true });
+  assert.equal(trip.status, 201, JSON.stringify(trip.data));
+  assert.equal((trip.data.campaign as CampaignDTO).hearts, 2, 'a trip keeps the hearts you have (v2.8)');
+  let pic = await nextPicture(id);
+  assert.equal(pic.solution, null);
+  assert.equal((await call('POST', `/challenges/${pic.id}/answer`, { timeout: true })).status, 409, 'no timeout claim when untimed');
+
+  step('2 wrong answers -> out of hearts -> failed, everything kept (V2-14, V2-22)');
+  const coinsBeforeFail = campaign.coins;
+  for (let i = 0; i < 2; i += 1) {
+    counts = await secretCounts(pic.id);
     const r = await answerCrossing(pic.id, { fish: counts.fish + 1, chests: counts.chests + 1 });
     assert.equal(r.result, 'incorrect');
     assert.equal(r.coinsAwarded, 0);
-    assert.equal(r.campaign.hearts, 2 - i);
-    if (i < 2) pic = await nextPicture(id);
-    else {
-      assert.equal(r.failed, true);
-      assert.equal(r.campaign.state, 'failed');
-    }
+    assert.equal(r.campaign.hearts, 1 - i);
+    if (i === 0) pic = await nextPicture(id);
+    else assert.equal(r.campaign.state, 'failed');
   }
-  const back = await call('POST', `/campaigns/${id}/return-to-camp`);
-  campaign = back.data.campaign as CampaignDTO;
+  campaign = (await call('POST', `/campaigns/${id}/return-to-camp`)).data.campaign as CampaignDTO;
   assert.equal(campaign.state, 'at_camp');
-  assert.equal(campaign.coins, coinsBefore);
-  assert.equal(campaign.expedition, null);
+  assert.equal(campaign.coins, coinsBeforeFail);
 
-  step('start again: perfect answer pays chests x 10 and 100 points (V2-11)');
-  started = await call('POST', `/campaigns/${id}/route/start`, { regionId: 'shallow_bend', timed: false });
-  campaign = started.data.campaign as CampaignDTO;
-  assert.equal(campaign.hearts, 3);
-  pic = started.data.challenge as CrossingChallengeDTO;
-  let counts = await secretCounts(pic.id);
-  const perfectKey = randomUUID();
-  const perfect = await answerCrossing(pic.id, counts, perfectKey);
-  assert.equal(perfect.result, 'perfect');
-  assert.equal(perfect.coinsAwarded, counts.chests * 10);
-  assert.equal(perfect.pointsAwarded, 100);
-  assert.deepEqual(perfect.solution, counts);
+  step('no hearts: a new trip is refused until you rest (v2.8)');
+  assert.equal((await call('POST', `/campaigns/${id}/route/start`, { regionId: 'reed_marsh', timed: false, swimFirst: true })).status, 409);
+  await setHearts(id, 3);
 
-  step('replaying the same answer pays nothing extra (V2-15)');
-  const replay = await answerCrossing(pic.id, counts, perfectKey);
-  assert.deepEqual(replay, perfect);
-
-  step('one correct with 3 hearts -> half loot, 50 points, one heart lost (V2-12)');
+  step('one count right with 3 hearts: half loot, 50 points, one heart lost, level cleared (V2-12)');
+  trip = await call('POST', `/campaigns/${id}/route/start`, { regionId: 'reed_marsh', timed: false, swimFirst: true });
+  assert.equal(trip.status, 201, JSON.stringify(trip.data));
   pic = await nextPicture(id);
-  assert.equal(pic.encounterIndex, 1);
   counts = await secretCounts(pic.id);
   const partial = await answerCrossing(pic.id, { fish: counts.fish, chests: counts.chests + 1 });
   assert.equal(partial.result, 'partial');
   assert.equal(partial.coinsAwarded, Math.floor((counts.chests * 10) / 2));
   assert.equal(partial.pointsAwarded, 50);
   assert.equal(partial.campaign.hearts, 2);
+  assert.deepEqual(partial.regionCleared, { regionId: 'reed_marsh', companion: 'jonah', bonusPoints: 100 });
+  campaign = partial.campaign;
+  assert.deepEqual(campaign.companions, ['mira', 'jonah']);
 
-  step('last crossing clears the region: Mira joins, bonus 50 x hearts');
-  pic = await nextPicture(id);
-  counts = await secretCounts(pic.id);
-  const last = await answerCrossing(pic.id, counts);
-  assert.equal(last.result, 'perfect');
-  assert.deepEqual(last.regionCleared, { regionId: 'shallow_bend', companion: 'mira', bonusPoints: 100 });
-  campaign = last.campaign;
-  assert.equal(campaign.state, 'at_camp');
-  assert.deepEqual(campaign.regionsCleared, ['shallow_bend']);
-  assert.deepEqual(campaign.companions, ['mira']);
-  assert.equal(campaign.score, 100 + 50 + 100 + 100);
-  assert.equal(campaign.totals.crossingLoot, perfect.coinsAwarded + partial.coinsAwarded + last.coinsAwarded);
-  assert.equal(campaign.coins, campaign.totals.saleIncome + campaign.totals.feedingBonus + campaign.totals.crossingLoot - campaign.totals.spent);
-
-  step('region summary is saved once for the Region Complete page');
-  assert.equal(campaign.regionResults.length, 1);
-  const summary = campaign.regionResults[0]!;
-  assert.equal(summary.regionId, 'shallow_bend');
-  assert.deepEqual(summary.crossings.map((x) => [x.index, x.result]), [[0, 'perfect'], [1, 'partial'], [2, 'perfect']]);
-  assert.equal(summary.heartsRemaining, 2);
-  assert.equal(summary.bonusPoints, 100);
-  assert.equal(summary.pointsEarned, 350);
-  assert.equal(summary.coinsEarned, campaign.totals.crossingLoot);
-  assert.equal(summary.walletAfter, campaign.coins);
-
-  step('leaderboard lists finished players only, with public data only');
-  const board = await call('GET', '/leaderboard');
-  assert.equal(board.status, 200);
-  // This test player has not finished the game, so they are not on the board yet.
-  assert.equal((board.data as { you: unknown }).you, null);
-  const boardJson = JSON.stringify(board.data);
-  assert.ok(!boardJson.includes('@') && !boardJson.includes(id), 'no email or campaign ID on the leaderboard');
-
-  step('a cleared route cannot be started again');
-  assert.equal((await call('POST', `/campaigns/${id}/route/start`, { regionId: 'shallow_bend', timed: false })).status, 409);
-
-  step('Mira cannot be used at camp; Jonah is not rescued yet');
+  step('companions cannot be used at camp');
   assert.equal((await call('POST', `/campaigns/${id}/companions/mira/use`)).status, 409);
   assert.equal((await call('POST', `/campaigns/${id}/companions/jonah/use`)).status, 409);
   return campaign;
@@ -317,7 +378,7 @@ async function main() {
   campaign = (await call('POST', `/campaigns/${id}/buy`, { itemId: 'river_map' })).data.campaign as CampaignDTO;
   assert.equal(campaign.coins, coinsBeforeMap - 30);
 
-  step('wrong feeding answer keeps the fish reserved, no penalty (V2-06)');
+  step('wrong feeding answer keeps the fish reserved and costs one heart (V2-06, rules v2.9)');
   await catchUntil(id, FEED_MIN_UNFED);
   const started = await call('POST', `/campaigns/${id}/feeding/start`);
   const challenge = started.data.challenge as FeedingChallengeDTO;
@@ -329,15 +390,16 @@ async function main() {
   assert.ok(Array.isArray(wrong.data.workedSolution));
   campaign = wrong.data.campaign as CampaignDTO;
   assert.equal(campaign.inventory.unfedReserved, batchFish);
-  assert.equal(campaign.hearts, 3);
+  assert.equal(campaign.hearts, 2);
 
   step('a new question for the same batch keeps the same picture and fish (v2.5)');
   const retried = await call('POST', `/feeding-batches/${challenge.batchId}/retry`);
   assert.equal(retried.status, 200, JSON.stringify(retried.data));
   const retryChallenge = retried.data.challenge as FeedingChallengeDTO;
   assert.notEqual(retryChallenge.id, challenge.id);
-  assert.equal(retryChallenge.question.params.fish, batchFish);
-  assert.equal(retryChallenge.question.params.crates, challenge.question.params.crates);
+  const retryQ = await realQuestion(retryChallenge.id);
+  assert.equal(retryQ.params.fish, batchFish);
+  assert.equal(retryQ.params.crates, realQ.params.crates);
 
   step('cancel releases the batch\'s fish once (V2-07)');
   const unfedBeforeCancel = campaign.inventory.unfedAvailable;

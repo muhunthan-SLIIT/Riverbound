@@ -32,7 +32,7 @@ const SECTIONS: { title: string; lines: string[] }[] = [
     lines: [
       'Catch with your free hand net: a random 1 to 4 fish per catch.',
       `You need at least ${FEED_MIN_UNFED} unfed fish. A river picture (from the Fish API) decides how many you feed: its fish are your batch and its chests are food chests. Food is free.`,
-      'Unfed / Reserved / Fed remain separate.',
+      'Unfed and fed fish are kept separate; fish in a feeding batch are held until you finish or exit.',
     ],
   },
   {

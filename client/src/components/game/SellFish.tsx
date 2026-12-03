@@ -71,8 +71,9 @@ export function SellFish({ campaign: c, setCampaign, onMessage }: Props) {
         <h2 id="sell-title" className="sell__title">
           Sell fed fish
         </h2>
-        <p className="sell__stock" aria-label={`Unfed ${inv.unfedAvailable}, reserved ${inv.unfedReserved}, fed ${fed}`}>
-          Unfed <strong>{inv.unfedAvailable}</strong> · Reserved <strong>{inv.unfedReserved}</strong> · Fed <strong>{fed}</strong>
+        {/* No "Reserved" number (3 Dec 2026): it equals the fish in an open feeding picture and would give it away. */}
+        <p className="sell__stock" aria-label={`Unfed ${inv.unfedAvailable}, fed ${fed}`}>
+          Unfed <strong>{inv.unfedAvailable}</strong> · Fed <strong>{fed}</strong>
         </p>
       </div>
 

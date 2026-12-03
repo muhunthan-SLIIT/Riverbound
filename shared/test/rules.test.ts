@@ -342,3 +342,29 @@ test('campfire rest: hearts come back after 2, 5 and 10 minutes', () => {
   assert.equal(restProgress(3, 0).done, true); // already full
   assert.equal(restProgress(0, -5).hearts, 0); // a clock going backwards gives nothing
 });
+
+test('feeding (3 Dec 2026): a picture question never says the fish or chest count', async () => {
+  const { feedingQuestionText, makeQuestion } = await import('../src/rules/feeding.ts');
+  const params = { fish: 8, crates: 4, perCrate: 9, needPerFish: 5 };
+  for (const type of ['total_food', 'enough_food', 'share_remainder'] as const) {
+    const hidden = feedingQuestionText(type, params, true);
+    assert.ok(hidden.includes('1 food chest = 9 pellets'), hidden);
+    assert.ok(!hidden.includes('8 fish') && !hidden.includes('4 food chest'), hidden);
+  }
+  // Old questions without a picture still give the numbers (there is nothing to count).
+  assert.ok(makeQuestion('total_food', params).text.startsWith('You have 8 fish and 4 food chests.'));
+});
+
+test('regions (rules v2.10): one swim per level, a clear reward for each, and the swim minimum is set', async () => {
+  const { REGIONS } = await import('../src/rules/regions.ts');
+  const { MIN_SWIM_SECONDS, POINTS_SWIM_CLEAR, RULES_VERSION } = await import('../src/rules/constants.ts');
+  assert.equal(RULES_VERSION, '2.10');
+  assert.deepEqual(REGIONS.map((r) => [r.id, r.encounters, r.clearCoins]), [
+    ['shallow_bend', 1, 40],
+    ['reed_marsh', 1, 50],
+    ['rapid_gorge', 1, 60],
+    ['final_crossing', 1, 60],
+  ]);
+  assert.equal(POINTS_SWIM_CLEAR, 100);
+  assert.ok(MIN_SWIM_SECONDS > 0);
+});

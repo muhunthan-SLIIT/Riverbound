@@ -119,18 +119,20 @@ function CalmCard({ regionId, leg, legs, onArrive, onPlay }: Props & { onPlay: (
       <div className="panel swim__card">
         <p className="eyebrow">{region.name}</p>
         <h2 id="swim-title" className="swim__card-title">
-          {boat ? 'You row on to the sunken boat.' : 'You swim on to the sunken boat.'}
+          {boat ? 'Row to the rescue dock.' : 'Swim to the far bank.'}
         </h2>
         <p className="swim__card-text">
-          {legs > 1 ? `Crossing ${leg} of ${legs} is waiting at a sunken boat. ` : 'One counting picture is waiting at a sunken boat. '}
-          Count the fish and the treasure chests to clear the level.
+          {legs > 1
+            ? `Crossing ${leg} of ${legs} is waiting at a sunken boat. Count the fish and the treasure chests to go on.`
+            : 'Dodge the dangers and reach the end to clear the level, or skip the swim and count the fish and treasure chests in one picture.'}
         </p>
+        {/* The swim is part of the game, so it is the first choice; counting a picture is the calm way through. */}
         <div className="swim__card-actions">
-          <button ref={button} type="button" className="btn btn-primary" onClick={() => onArrive('assisted')}>
-            Continue
+          <button ref={button} type="button" className="btn btn-primary" onClick={onPlay}>
+            {boat ? 'Play the row' : 'Play the swim'}
           </button>
-          <button type="button" className="btn btn-secondary" onClick={onPlay}>
-            {boat ? 'Play the row instead' : 'Play the swim instead'}
+          <button type="button" className="btn btn-secondary" onClick={() => onArrive('assisted')}>
+            Skip: count one picture
           </button>
         </div>
         <p className="swim__card-text swim__card-note">
@@ -433,7 +435,7 @@ function SwimRunner({ regionId, character, leg, legs, weather, onArrive, danger 
             </span>
           </div>
           <p className="swim__metres" aria-hidden="true">
-            {metresLeft} m to the wreck
+            {metresLeft} m {legs > 1 ? 'to the wreck' : 'to the end'}
           </p>
         </div>
         <div className="swim__tools">

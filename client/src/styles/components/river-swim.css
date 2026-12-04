@@ -482,3 +482,8 @@
   color: var(--color-coral);
   letter-spacing: 2px;
 }
+.swim__card-note {
+  margin-top: var(--space-3);
+  font-size: 14px;
+  color: var(--color-mist);
+}

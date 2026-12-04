@@ -101,12 +101,15 @@ function saveCalm(on: boolean) {
 }
 
 export function RiverSwim(props: Props) {
-  const [still] = useState(prefersReducedMotion);
-  return still ? <CalmCard {...props} /> : <SwimRunner {...props} />;
+  const [still, setStill] = useState(prefersReducedMotion);
+  return still ? <CalmCard {...props} onPlay={() => setStill(false)} /> : <SwimRunner {...props} />;
 }
 
-/** Reduced motion: no runner, just the journey in words. */
-function CalmCard({ regionId, leg, legs, onArrive }: Props) {
+/**
+ * Reduced motion: no runner, just the journey in words. The player can still choose the moving swim
+ * (4 Dec 2026): Windows' "Animation effects: Off" turns reduced motion on for many people who never chose it.
+ */
+function CalmCard({ regionId, leg, legs, onArrive, onPlay }: Props & { onPlay: () => void }) {
   const region = getRegion(regionId);
   const button = useRef<HTMLButtonElement | null>(null);
   useEffect(() => button.current?.focus(), []);
@@ -122,9 +125,18 @@ function CalmCard({ regionId, leg, legs, onArrive }: Props) {
           {legs > 1 ? `Crossing ${leg} of ${legs} is waiting at a sunken boat. ` : 'One counting picture is waiting at a sunken boat. '}
           Count the fish and the treasure chests to clear the level.
         </p>
-        <button ref={button} type="button" className="btn btn-primary" onClick={() => onArrive('assisted')}>
-          Continue
-        </button>
+        <div className="swim__card-actions">
+          <button ref={button} type="button" className="btn btn-primary" onClick={() => onArrive('assisted')}>
+            Continue
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={onPlay}>
+            {boat ? 'Play the row instead' : 'Play the swim instead'}
+          </button>
+        </div>
+        <p className="swim__card-text swim__card-note">
+          You see this card because reduce motion is on (in your device settings or the game&apos;s Settings). The swim
+          moves on screen.
+        </p>
       </div>
     </div>
   );

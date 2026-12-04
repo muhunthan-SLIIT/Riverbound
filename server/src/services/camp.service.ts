@@ -87,8 +87,8 @@ export async function buyItem({ campaignId, ownerId, key }: Ids, rawItemId: unkn
 }
 
 // ---------------------------------------------------------------- campfire rest (rules v2.8)
-// Resting is free, but takes time: the 1st heart regained comes after 2 minutes, the 2nd after 3 more,
-// the 3rd after 5 more (shared/src/rules/rest.ts). The server stores only the start time and the hearts
+// Resting is free, but takes time: each heart regained comes after 30 seconds (rules v2.11,
+// shared/src/rules/rest.ts). The server stores only the start time and the hearts
 // at that moment; the hearts earned are worked out from the server's clock when the rest is collected,
 // so the browser cannot speed it up. The rest keeps going while the player is on another page.
 

@@ -5,7 +5,7 @@
 // (POST /api/campaigns/:id/story) and open the tutorial. Skipping never grants anything.
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MAX_HEARTS, REST_HEART_MINUTES } from '@riverbound/shared';
+import { MAX_HEARTS, REST_HEART_SECONDS, restDurationText } from '@riverbound/shared';
 import { PageStatus } from '../components/PageStatus.tsx';
 import { AnimatedRiverScene, type SceneName } from '../components/AnimatedRiverScene.tsx';
 import { useCampaign } from '../hooks/useCampaign.ts';
@@ -77,16 +77,16 @@ function HeartsVisual({ kind }: { kind: 'break' | 'heal' }) {
   let total = 0;
   return (
     <ol className="story__heal" aria-label="How long each heart takes at the campfire">
-      {REST_HEART_MINUTES.map((minutes, i) => {
-        total += minutes;
+      {REST_HEART_SECONDS.map((seconds, i) => {
+        total += seconds;
         return (
           <li key={i} className="story__heal-step">
             <span className="story__heart story__heart--back" style={{ animationDelay: `${i * 0.6}s` }} aria-hidden="true">
               ♥
             </span>
             <span>
-              {i === 0 ? 'First heart' : i === 1 ? 'Second heart' : 'Third heart'}: <strong>{minutes} min</strong>
-              <span className="story__heal-total"> ({total} min in all)</span>
+              {i === 0 ? 'First heart' : i === 1 ? 'Second heart' : 'Third heart'}: <strong>{restDurationText(seconds)}</strong>
+              <span className="story__heal-total"> ({restDurationText(total)} in all)</span>
             </span>
           </li>
         );

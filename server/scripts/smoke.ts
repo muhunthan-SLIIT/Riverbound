@@ -137,7 +137,7 @@ async function nextPicture(campaignId: string): Promise<CrossingChallengeDTO> {
   return res.data.challenge as CrossingChallengeDTO;
 }
 
-/** TEST ONLY: set hearts straight in the database, to skip the real 10-minute campfire rest (rules v2.8). */
+/** TEST ONLY: set hearts straight in the database, to skip the real 90-second campfire rest (rules v2.11). */
 async function setHearts(campaignId: string, hearts: number) {
   await Campaign.updateOne({ _id: campaignId }, { $set: { hearts, rest: null } });
 }

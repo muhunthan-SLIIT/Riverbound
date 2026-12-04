@@ -1,12 +1,12 @@
 // Campfire rest panel (rules v2.8, 3 Dec 2026). Opens when the explorer reaches the campfire.
-// The explorer sits by the fire and hearts come back one at a time: the 1st after 2 minutes, the 2nd after
-// 3 more, the 3rd after 5 more. The server keeps the clock (campaign.rest.elapsedMs is measured there), so
+// The explorer sits by the fire and hearts come back one at a time, 30 seconds each (rules v2.11; was 2, 3 and 5 minutes).
+// The server keeps the clock (campaign.rest.elapsedMs is measured there), so
 // this panel only counts on from the server's figure; it never decides how many hearts there are.
 //   Stand up                    -> POST /camp/rest/stop: keep the hearts earned so far
 //   Keep resting while I explore -> close the panel; the rest goes on (collected later, or when leaving on a trip)
 // When every missing heart is back, the panel collects them by itself.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MAX_HEARTS, REST_HEART_MINUTES, restProgress, type CampaignDTO } from '@riverbound/shared';
+import { MAX_HEARTS, REST_HEART_AT_MS, REST_HEART_SECONDS, restDurationText, restProgress, type CampaignDTO } from '@riverbound/shared';
 import { newActionKey } from '../../services/apiClient.ts';
 import { campApi } from '../../services/gameApi.ts';
 
@@ -98,7 +98,7 @@ export function RestPanel({ campaign: c, setCampaign, onClose }: Props) {
     if (done) void standUp(true);
   }, [done, standUp]);
 
-  const segmentStart = progress && progress.earned > 0 ? (REST_HEART_MINUTES.slice(0, progress.earned).reduce((a, m) => a + m, 0) * 60_000) : 0;
+  const segmentStart = progress && progress.earned > 0 ? (REST_HEART_AT_MS[progress.earned - 1] ?? 0) : 0;
   const nextAt = progress?.nextHeartAtMs ?? null;
   const segmentPct = nextAt !== null ? Math.min(100, Math.max(0, ((elapsed - segmentStart) / (nextAt - segmentStart)) * 100)) : 100;
 
@@ -135,7 +135,7 @@ export function RestPanel({ campaign: c, setCampaign, onClose }: Props) {
       )}
 
       <p className="rest__rule">
-        Sit by the fire to recover: 1st heart {REST_HEART_MINUTES[0]} min, 2nd {REST_HEART_MINUTES[1]} min more, 3rd {REST_HEART_MINUTES[2]} min more. The rest
+        Sit by the fire to recover: each heart comes back after {restDurationText(REST_HEART_SECONDS[0])}. The rest
         goes on while you explore the camp.
       </p>
 

@@ -324,21 +324,21 @@ test('danger check: both counts right escapes with no loss; anything else costs 
 });
 
 // ---- campfire rest (rules v2.8) ----
-test('campfire rest: hearts come back after 2, 5 and 10 minutes', () => {
-  const min = 60_000;
-  assert.deepEqual(REST_HEART_AT_MS, [2 * min, 5 * min, 10 * min]);
-  assert.equal(restProgress(0, 1.9 * min).hearts, 0);
-  assert.equal(restProgress(0, 2 * min).hearts, 1);
-  assert.equal(restProgress(0, 4.9 * min).hearts, 1);
-  assert.equal(restProgress(0, 5 * min).hearts, 2);
-  assert.equal(restProgress(0, 10 * min).hearts, 3);
-  assert.equal(restProgress(0, 99 * min).hearts, 3); // never above the maximum
-  // missing one heart: the first heart of a rest always takes 2 minutes
-  assert.deepEqual(restProgress(2, 2 * min), { hearts: 3, earned: 1, needed: 1, nextHeartAtMs: null, fullAtMs: 2 * min, done: true });
-  const p = restProgress(1, 3 * min);
+test('campfire rest (rules v2.11): every heart takes 30 seconds', () => {
+  const sec = 1000;
+  assert.deepEqual(REST_HEART_AT_MS, [30 * sec, 60 * sec, 90 * sec]);
+  assert.equal(restProgress(0, 29 * sec).hearts, 0);
+  assert.equal(restProgress(0, 30 * sec).hearts, 1);
+  assert.equal(restProgress(0, 59 * sec).hearts, 1);
+  assert.equal(restProgress(0, 60 * sec).hearts, 2);
+  assert.equal(restProgress(0, 90 * sec).hearts, 3);
+  assert.equal(restProgress(0, 999 * sec).hearts, 3); // never above the maximum
+  // missing one heart: 30 seconds
+  assert.deepEqual(restProgress(2, 30 * sec), { hearts: 3, earned: 1, needed: 1, nextHeartAtMs: null, fullAtMs: 30 * sec, done: true });
+  const p = restProgress(1, 45 * sec);
   assert.equal(p.hearts, 2);
-  assert.equal(p.nextHeartAtMs, 5 * min);
-  assert.equal(p.fullAtMs, 5 * min);
+  assert.equal(p.nextHeartAtMs, 60 * sec);
+  assert.equal(p.fullAtMs, 60 * sec);
   assert.equal(restProgress(3, 0).done, true); // already full
   assert.equal(restProgress(0, -5).hearts, 0); // a clock going backwards gives nothing
 });
@@ -358,7 +358,7 @@ test('feeding (3 Dec 2026): a picture question never says the fish or chest coun
 test('regions (rules v2.10): one swim per level, a clear reward for each, and the swim minimum is set', async () => {
   const { REGIONS } = await import('../src/rules/regions.ts');
   const { MIN_SWIM_SECONDS, POINTS_SWIM_CLEAR, RULES_VERSION } = await import('../src/rules/constants.ts');
-  assert.equal(RULES_VERSION, '2.10');
+  assert.equal(RULES_VERSION, '2.11');
   assert.deepEqual(REGIONS.map((r) => [r.id, r.encounters, r.clearCoins]), [
     ['shallow_bend', 1, 40],
     ['reed_marsh', 1, 50],

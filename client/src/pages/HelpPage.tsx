@@ -13,7 +13,8 @@ import {
   FEED_BONUS_COINS,
   FISH_SALE_PRICE,
   MAX_HEARTS,
-  REST_HEART_MINUTES,
+  REST_HEART_SECONDS,
+  restDurationText,
   POINTS_PARTIAL,
   POINTS_PERFECT,
   POINTS_PER_HEART_REGION_BONUS,
@@ -64,7 +65,7 @@ const SECTIONS: { title: string; lines: string[] }[] = [
     title: 'Hearts & companions',
     lines: [
       'Losing your last heart (even with one count right) gives no loot: back to camp. Coins, fish, gear and crew are kept.',
-      `Rest at the campfire to recover hearts for free: the 1st comes back after ${REST_HEART_MINUTES[0]} min, the 2nd after ${REST_HEART_MINUTES[1]} min more, the 3rd after ${REST_HEART_MINUTES[2]} min more. You set off on a route with the hearts you have.`,
+      `Rest at the campfire to recover hearts for free: each heart comes back after ${restDurationText(REST_HEART_SECONDS[0])}. You set off on a route with the hearts you have.`,
       `Scout: fish count once per region. Medic: +1 heart once per expedition (max ${MAX_HEARTS}). Navigator: route guidance.`,
       `Region bonus: ${POINTS_PER_HEART_REGION_BONUS} points for each heart you keep.`,
     ],

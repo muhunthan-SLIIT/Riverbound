@@ -11,7 +11,7 @@
 // Walk to the place (17 Nov 2026): clicking a place makes the explorer step out of the tent and walk
 // there first, then the page opens (see CampWalker). Click again or press Escape to skip.
 // The Campfire (rules v2.8): the explorer walks to the fire and sits down (RestPanel). Hearts come back one at
-// a time (2, 3 and 5 minutes), timed by the server; the rest goes on while the player explores the camp.
+// a time (30 seconds each, rules v2.11), timed by the server; the rest goes on while the player explores the camp.
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { campNameFor, type CampaignDTO } from '@riverbound/shared';

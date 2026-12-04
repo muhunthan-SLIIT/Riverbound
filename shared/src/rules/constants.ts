@@ -1,7 +1,7 @@
 // Core numbers of the Riverbound game rules (version 2.2).
 // The server is the only place that applies these rules; the client only displays them.
 
-export const RULES_VERSION = '2.10'; // 2.3: fishing tools removed; 2.4: random 1-4 catch; 2.5: feeding uses Fish API puzzles; 2.6: danger checks in the river swim; 2.7: a danger check on every hit; 2.8: timed campfire rest, trips keep current hearts; 2.9: a wrong feeding answer costs a heart; 2.10: one swim per level, no end picture after a self-steered swim
+export const RULES_VERSION = '2.11'; // 2.3: fishing tools removed; 2.4: random 1-4 catch; 2.5: feeding uses Fish API puzzles; 2.6: danger checks in the river swim; 2.7: a danger check on every hit; 2.8: timed campfire rest, trips keep current hearts; 2.9: a wrong feeding answer costs a heart; 2.10: one swim per level, no end picture after a self-steered swim; 2.11: each campfire heart takes 30 s
 
 export const MAX_HEARTS = 3;
 // Feeding (rules v2.5, 15 Nov 2026): you need at least 12 unfed fish to start feeding.
